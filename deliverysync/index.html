@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeliverySync</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side" id="side" aria-label="Menu lateral"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="content" id="view"><p class="empty">Carregando…</p></main>
+  </div>
+</div>
+<div class="scrim" id="scrim" data-act="fecha"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-label="Seu pedido"></aside>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- M (modelos: dados e regras) -->
+<script src="js/models/supabase.js"></script>
+<script src="js/models/store.js"></script>
+<script src="js/models/whatsapp.js"></script>
+<script src="js/models/carrinho.js"></script>
+<script src="js/models/mesa.js"></script>
+<script src="js/models/pedido.js"></script>
+<!-- V (views: só geram HTML) -->
+<script src="js/views/helpers.js"></script>
+<script src="js/views/layout.js"></script>
+<script src="js/views/cardapio.js"></script>
+<script src="js/views/pedidos.js"></script>
+<script src="js/views/mesas.js"></script>
+<script src="js/views/cadastro.js"></script>
+<script src="js/views/entrar.js"></script>
+<script src="js/views/acompanhar.js"></script>
+<!-- C (controllers: recebem cliques, chamam o modelo, mandam a view redesenhar) -->
+<script src="js/controllers/router.js"></script>
+<script src="js/controllers/cliente.js"></script>
+<script src="js/controllers/pedidos.js"></script>
+<script src="js/controllers/mesas.js"></script>
+<script src="js/controllers/cadastro.js"></script>
+<script src="js/controllers/auth.js"></script>
+<script src="js/controllers/acompanhar.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
