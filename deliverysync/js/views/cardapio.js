@@ -32,7 +32,7 @@ DS.V.Cardapio = (function(){
         <input class="in" readonly value="${esc(e.link)}" aria-label="Link de acompanhamento" onfocus="this.select()" style="margin:14px 0 0;font-size:13px">
         <a class="btn pri blk" href="${esc(e.link)}" target="_blank" rel="noopener">Acompanhar meu pedido</a>
         <button class="btn blk" data-act="copiaLink" data-link="${esc(e.link)}">Copiar link</button>
-        ${DS.M.Whats.numero(S.rest.whats).length >= 12 ? `<a class="btn wa blk" href="${esc(DS.M.Whats.avisoAoRestaurante(e.numero, e.id))}" target="_blank" rel="noopener" style="min-height:42px;font-size:14.5px">${svg('wa')}Avisar o restaurante no WhatsApp</a>` : ''}
+        ${DS.M.Whats.numero(S.rest.whats).length >= 12 ? `<a class="btn wa blk" href="${esc(DS.M.Whats.checkout(e.pedido))}" target="_blank" rel="noopener" style="min-height:42px;font-size:14.5px">${svg('wa')}Enviar resumo ao restaurante no WhatsApp</a>` : ''}
         <button class="btn blk" data-act="outro">Fazer outro pedido</button></div></div>`;
     }
 

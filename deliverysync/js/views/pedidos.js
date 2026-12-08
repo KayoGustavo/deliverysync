@@ -20,9 +20,11 @@ DS.V.Pedidos = (function(){
       ? `<div class="row"><button class="btn dng sm" data-act="cancela" data-id="${p.id}">Confirmar cancelamento</button><button class="btn sm" data-act="naoCancela">Voltar</button></div>`
       : `<button class="btn sm" data-act="querCancelar" data-id="${p.id}">Cancelar pedido</button>`;
     const W = DS.M.Whats, temTel = W.temZap(p.tel);
+    const btn = (href, txt) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(href)}">${svg('wa')}${txt}</a>`;
     let zap = '';
-    if(temTel && (p.status === 'Pendente' || p.status === 'Em Preparo')) zap = `<a class="btn sm" target="_blank" rel="noopener" href="${esc(W.confirmacao(p))}">${svg('wa')}Confirmar no WhatsApp</a>`;
-    else if(temTel && p.status === 'Em Rota') zap = `<a class="btn sm" target="_blank" rel="noopener" href="${esc(W.saidaParaEntrega(p))}">${svg('wa')}Avisar saída no WhatsApp</a>`;
+    if(temTel && (p.status === 'Pendente' || p.status === 'Em Preparo')) zap = btn(W.confirmacao(p), 'Confirmar no WhatsApp');
+    else if(temTel && p.status === 'Pronto') zap = btn(W.pronto(p), 'Avisar pronto no WhatsApp');
+    else if(temTel && p.status === 'Em Rota') zap = btn(W.saidaParaEntrega(p), 'Avisar saída no WhatsApp');
     return `<article class="oc ${sc(p.status)}"><div class="oc-h"><div><b>#${p.numero} · ${titulo}</b><small>${sub}</small></div><span class="time ${cls}" title="Tempo desde o pedido">${t} min</span></div>
       <ul>${p.itens.map(i => `<li><b>${i.qtd}x</b><span>${esc(i.nome)}${i.obs ? `<em>${esc(i.obs)}</em>` : ''}</span></li>`).join('')}</ul>
       <div class="oc-f"><span>${esc(p.forma || '')}${p.origem ? ' · ' + esc(p.origem) : ''}</span><strong>${brl(P().total(p))}</strong></div>

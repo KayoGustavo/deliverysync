@@ -26,7 +26,10 @@
     Cart.enviando = true; Cart.err = ''; R.gaveta();
     try{
       const r = await DS.M.Pedido.criar(Cart);
-      Cart.enviado = {id:r.id, numero:r.numero, link:DS.M.Whats.linkAcompanhamento(r.id)};
+      Cart.enviado = {id:r.id, numero:r.numero, link:DS.M.Whats.linkAcompanhamento(r.id), pedido:{
+        id:r.id, numero:r.numero, tipo:Cart.modo === 'Entrega' ? 'Delivery' : 'Mesa', mesaId:Cart.mesaSel,
+        cliente:Cart.form.nome.trim(), tel:Cart.form.tel, end:Cart.form.end.trim(), forma:Cart.form.forma,
+        taxa:Cart.taxa(), itens:Cart.itens.map(i => ({qtd:i.qtd, nome:i.nome, preco:i.preco, obs:i.obs}))}};
       Cart.esvaziaItens();
     }catch(e){ Cart.err = e.message; }
     Cart.enviando = false;
