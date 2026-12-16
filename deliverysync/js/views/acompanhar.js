@@ -11,6 +11,17 @@ DS.V.Acompanhar = (function(){
     Entregue:   {titulo:'Entregue',          frase:'Pedido entregue. Bom apetite!'}
   };
 
+  // cancelar: só enquanto o restaurante não aceitou (o banco também confere)
+  function cancelavel(d, a){
+    if(d.status === 'Pendente'){
+      if(!a.confirmando) return `<div class="cc"><button class="btn dng blk" data-act="pedirCancelar">Cancelar pedido</button><p class="hint">Você pode cancelar enquanto o restaurante ainda não aceitou.</p>${a.erroCancel ? `<p class="err" role="alert">${esc(a.erroCancel)}</p>` : ''}</div>`;
+      return `<div class="cc cc-sim" role="alertdialog" aria-label="Confirmar cancelamento"><p><b>Cancelar o pedido #${d.numero}?</b></p><p class="hint">Essa ação não pode ser desfeita.</p>
+        <div class="acts"><button class="btn dng" data-act="cancelarMeu" ${a.cancelando ? 'disabled' : ''}>${a.cancelando ? 'Cancelando…' : 'Sim, cancelar'}</button><button class="btn" data-act="naoCancelar" ${a.cancelando ? 'disabled' : ''}>Voltar</button></div></div>`;
+    }
+    if(d.status === 'Cancelado' || d.status === 'Entregue') return '';
+    return `<div class="cc"><p class="hint">O restaurante já aceitou o pedido. Para alterar ou cancelar agora, fale com ele pelo WhatsApp.</p>${a.erroCancel ? `<p class="err" role="alert">${esc(a.erroCancel)}</p>` : ''}</div>`;
+  }
+
   function pagina(){
     const a = DS.S.acomp, d = a.dados;
     if(a.carregando && !d) return `<p class="empty">Carregando o seu pedido…</p>`;
@@ -39,6 +50,7 @@ DS.V.Acompanhar = (function(){
         <div class="sec-h" style="margin-bottom:4px"><h2>Pedido #${d.numero}</h2><span class="live ${a.aoVivo ? 'on' : ''}">${a.aoVivo ? 'Ao vivo' : 'Atualizando'}</span></div>
         <p class="hint" style="margin-bottom:18px">${esc(d.restaurante.nome)}${!cancelado && d.status === 'Pendente' ? ' · preparo médio de ' + d.restaurante.preparo + ' min' : ''}</p>
         ${linha}
+        ${cancelavel(d, a)}
       </section>
       <section class="card pad" style="margin-top:14px"><div class="sec-h"><h2>Resumo</h2></div>
         ${d.itens.map(i => `<div class="ln"><span>${i.qtd}x ${esc(i.nome)}${i.obs ? `<br><small class="hint">${esc(i.obs)}</small>` : ''}</span><span>${brl(i.qtd * i.preco)}</span></div>`).join('')}

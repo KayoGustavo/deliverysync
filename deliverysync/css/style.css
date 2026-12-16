@@ -254,3 +254,16 @@ body.publico .content{margin:0 auto;max-width:640px}
 @media (prefers-reduced-motion:reduce){.tl .agora .dot{animation:none}}
 .setup{max-width:620px;margin:6vh auto 0;padding:26px}
 .setup code{background:var(--surface2);padding:2px 6px;border-radius:6px;font-size:13px}
+/* revisão do pedido (antes de confirmar) */
+.rv-bl{padding:12px 0;border-bottom:1px solid var(--line)}
+.rv-bl:last-child{border-bottom:0}
+.rv-t{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.rv-bl p{margin:0;font-weight:600;line-height:1.35}
+.rv-bl small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.rv-it{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:5px 0}
+.rv-it .q{min-width:2em}
+.rv-it small{margin-top:1px}
+/* cancelar em Meu pedido */
+.cc{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.cc .hint{margin:8px 0 0}
+.cc-sim .acts{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}

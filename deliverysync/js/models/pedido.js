@@ -17,10 +17,11 @@ DS.M.Pedido = (function(){
     const r = ok(await db().rpc('criar_pedido', {
       p_tipo:ent ? 'Delivery' : 'Mesa',
       p_mesa_id:ent ? null : cart.mesaSel,
-      p_nome:f.nome.trim(), p_tel:f.tel.trim(), p_endereco:ent ? f.end.trim() : null,
+      p_nome:f.nome.trim(), p_tel:f.tel.trim(), p_endereco:ent ? cart.endereco() : null,
       p_forma:f.forma,
       p_origem:DS.S.papel === 'funcionario' ? 'Balcão' : 'Cardápio',
-      p_itens:cart.itens.map(i => ({pid:i.pid, qtd:i.qtd, obs:i.obs || ''}))
+      p_itens:cart.itens.map(i => ({pid:i.pid, qtd:i.qtd, obs:i.obs || ''})),
+      p_distancia_km:cart.km()
     }));
     return r.data;
   }
@@ -43,6 +44,17 @@ DS.M.Pedido = (function(){
     return r.data;
   }
 
+  // cliente cancela o próprio pedido (o banco só deixa enquanto estiver Pendente)
+  async function cancelarCliente(id){ ok(await db().rpc('cancelar_pedido_cliente', {p_id:id})); }
+
+  // guarda no navegador o último pedido, para o botão "Meu pedido" do menu
+  const CHAVE = 'deliverysync.ultimoPedido';
+  function lembrar(id, numero){ try{ localStorage.setItem(CHAVE, JSON.stringify({id, numero})); }catch(e){} }
+  function ultimo(){
+    try{ const v = JSON.parse(localStorage.getItem(CHAVE) || 'null'); return v && /^[0-9a-f-]{36}$/i.test(v.id) ? v : null; }
+    catch(e){ return null; }
+  }
+
   const daMesa = m => DS.S.pedidos.filter(p => p.tipo === 'Mesa' && p.mesaId === m.id && !p.fechado && p.status !== 'Cancelado');
   const totalDaMesa = m => daMesa(m).reduce((s, p) => s + total(p), 0);
   const doStatus = (status, filtro) => DS.S.pedidos.filter(p => p.status === status && (filtro === 'todos' || p.tipo === filtro)).sort((a, b) => a.criado - b.criado);
@@ -59,5 +71,5 @@ DS.M.Pedido = (function(){
     };
   }
 
-  return { porId, total, totalItens, minutos, criar, avancar, despachar, cancelar, acompanhar, daMesa, totalDaMesa, doStatus, concluidos, novos, indicadores };
+  return { porId, total, totalItens, minutos, criar, avancar, despachar, cancelar, acompanhar, cancelarCliente, lembrar, ultimo, daMesa, totalDaMesa, doStatus, concluidos, novos, indicadores };
 })();

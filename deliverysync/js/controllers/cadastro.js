@@ -19,6 +19,35 @@
 
   A.cor = async el => { DS.S.rest.cor = el.dataset.c; L.aplicaMarca(); R.conteudo(); R.menu(); await St.salvarConfig(); };
   A.tiraLogo = async () => { DS.S.rest.logo = ''; await St.salvarConfig(); R.conteudo(); R.menu(); };
+  // CEP do restaurante: preenche rua, bairro e cidade
+  let cepBusca = false, cepUltimo = '';
+  async function buscaCepRest(forca){
+    const f = DS.S.rest.end, c = DS.M.Cep.so(f.cep);
+    if(c.length !== 8 || cepBusca || (!forca && cepUltimo === c)) return;
+    cepBusca = true; L.aviso('Buscando o CEP…');
+    try{
+      const r = await DS.M.Cep.buscar(c);
+      Object.assign(f, {rua:r.rua || f.rua, bairro:r.bairro || f.bairro, cidade:r.cidade, uf:r.uf});
+      cepUltimo = c; await St.salvarConfig();
+    }catch(e){ L.aviso(e.message); }
+    cepBusca = false; R.conteudo();
+    const n = document.getElementById('r-num'); if(n) n.focus();
+  }
+  A.buscaCepRest = () => buscaCepRest(true);
+  G.cepRest = el => { DS.S.rest.end.cep = DS.M.Cep.fmt(el.value); el.value = DS.S.rest.end.cep; return buscaCepRest(false); };
+
+  // acha o restaurante no mapa e guarda latitude e longitude para o cálculo do frete
+  A.localizar = async () => {
+    const f = DS.S.rest.end, F = DS.M.Frete;
+    if(!(f.rua.trim() && f.num.trim() && f.cidade.trim())){ L.aviso('Preencha rua, número e cidade do restaurante'); return; }
+    if(!F.temChave()){ L.aviso('Falta a chave do mapa em js/models/frete.js'); return; }
+    L.aviso('Procurando no mapa…');
+    const g = await F.geocodeEndereco(DS.M.Cep.paraMapa(f));
+    if(!g){ L.aviso('Não encontrei esse endereço. Confira rua, número e cidade.'); return; }
+    DS.S.rest.lat = Math.round(g.lat * 1e6) / 1e6; DS.S.rest.lon = Math.round(g.lon * 1e6) / 1e6;
+    f.loc = F.norm(DS.M.Cep.compor(f)); f.rotulo = g.label;
+    await St.salvarConfig(); R.conteudo(); L.aviso('Local salvo: ' + g.label);
+  };
   A.addEnt = async () => {
     const nome = document.getElementById('novoEnt').value.trim(); if(!nome) return;
     await St.adicionarEntregador(nome); R.conteudo();

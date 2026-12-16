@@ -1,13 +1,26 @@
 /* MODEL · Carrinho
    O pedido que está sendo montado (pelo cliente no cardápio ou pela equipe no "Novo pedido"). */
 DS.M.Carrinho = (function(){
-  const vazio = () => ({nome:'', tel:'', end:'', forma:'Pix'});
+  const vazio = () => ({nome:'', tel:'', cep:'', rua:'', num:'', comp:'', bairro:'', cidade:'', uf:'', forma:'Pix'});
+  const freteVazio = () => ({km:null, rotulo:'', endCalc:'', calculando:false, erro:'', fora:false, padrao:false});
   const C = {
-    itens:[], modo:'Mesa', mesaSel:'', form:vazio(), err:'', enviado:null, enviando:false,
+    itens:[], modo:'Mesa', mesaSel:'', form:vazio(), frete:freteVazio(), revisando:false, cep:{carregando:false, erro:'', ultimo:''}, err:'', enviado:null, enviando:false,
 
     qtd(){ return C.itens.reduce((s, i) => s + i.qtd, 0); },
     subtotal(){ return C.itens.reduce((s, i) => s + i.qtd * i.preco, 0); },
-    taxa(){ return C.modo === 'Entrega' ? DS.S.rest.taxa : 0; },
+    // frete: o cálculo por distância vale só enquanto o endereço for o mesmo que foi calculado
+    // endereço em um texto só (é o que vai para o pedido, a comanda e o WhatsApp)
+    endereco(){ return DS.M.Cep.compor(C.form); },
+    enderecoOk(){ const f = C.form; return !!(f.rua.trim() && f.num.trim() && f.bairro.trim() && f.cidade.trim()); },
+    // só o que o mapa precisa (sem complemento)
+    paraMapa(){ return DS.M.Cep.paraMapa(C.form); },
+    freteOk(){ return C.frete.endCalc !== '' && C.frete.endCalc === DS.M.Frete.norm(C.endereco()); },
+    km(){ return C.modo === 'Entrega' && DS.M.Frete.ativo() && C.freteOk() ? C.frete.km : null; },
+    taxa(){
+      if(C.modo !== 'Entrega') return 0;
+      const km = C.km();
+      return km != null ? DS.M.Frete.taxa(km) : DS.S.rest.taxa;
+    },
     total(){ return C.subtotal() + C.taxa(); },
 
     adicionar(prod){
@@ -27,14 +40,15 @@ DS.M.Carrinho = (function(){
       if(C.modo === 'Entrega'){
         if(!f.nome.trim()) return 'Informe o nome do cliente.';
         if(!equipe && f.tel.replace(/\D/g, '').length < 10) return 'Informe um WhatsApp com DDD (o restaurante avisa por lá).';
-        if(!f.end.trim()) return 'Informe o endereço de entrega.';
+        if(!C.enderecoOk()) return 'Informe rua, número, bairro e cidade do endereço de entrega.';
+        if(DS.M.Frete.ativo() && !C.freteOk()) return 'Toque em "Calcular frete" para ver o valor da entrega.';
       }
       return '';
     },
 
     // depois de finalizar: limpa os itens, mas mantém nome e telefone para o próximo pedido
     esvaziaItens(){ C.itens = []; C.err = ''; },
-    zera(){ C.itens = []; C.modo = 'Mesa'; C.mesaSel = ''; C.form = vazio(); C.err = ''; C.enviado = null; C.enviando = false; }
+    zera(){ C.itens = []; C.modo = 'Mesa'; C.mesaSel = ''; C.form = vazio(); C.frete = freteVazio(); C.revisando = false; C.cep = {carregando:false, erro:'', ultimo:''}; C.err = ''; C.enviado = null; C.enviando = false; }
   };
   return C;
 })();

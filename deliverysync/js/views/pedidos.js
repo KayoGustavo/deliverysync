@@ -8,7 +8,7 @@ DS.V.Pedidos = (function(){
     const S = DS.S, m = p.tipo === 'Mesa' ? DS.M.Mesa.porId(p.mesaId) : null, t = P().minutos(p);
     const titulo = p.tipo === 'Mesa' ? `Mesa ${m ? m.numero : '?'}` : esc(p.cliente || 'Entrega');
     const ent = p.entId ? (S.entregadores.find(e => e.id === p.entId) || {}).nome : '';
-    const sub = (p.tipo === 'Mesa' ? (p.cliente ? esc(p.cliente) : 'Salão') : esc(p.end || '')) + (p.tipo === 'Delivery' && ent ? ' · ' + esc(ent) : '');
+    const sub = (p.tipo === 'Mesa' ? (p.cliente ? esc(p.cliente) : 'Salão') : esc(p.end || '')) + (p.tipo === 'Delivery' && p.km != null ? ' · ' + String(p.km).replace('.', ',') + ' km' : '') + (p.tipo === 'Delivery' && ent ? ' · ' + esc(ent) : '');
     const cls = t > 30 ? 'late' : t > 15 ? 'warn' : '';
     let acoes = '';
     if(p.status === 'Pendente') acoes = `<button class="btn pri sm" data-act="avanca" data-id="${p.id}" data-to="Em Preparo">Iniciar preparo</button>`;
@@ -28,7 +28,7 @@ DS.V.Pedidos = (function(){
     return `<article class="oc ${sc(p.status)}"><div class="oc-h"><div><b>#${p.numero} · ${titulo}</b><small>${sub}</small></div><span class="time ${cls}" title="Tempo desde o pedido">${t} min</span></div>
       <ul>${p.itens.map(i => `<li><b>${i.qtd}x</b><span>${esc(i.nome)}${i.obs ? `<em>${esc(i.obs)}</em>` : ''}</span></li>`).join('')}</ul>
       <div class="oc-f"><span>${esc(p.forma || '')}${p.origem ? ' · ' + esc(p.origem) : ''}</span><strong>${brl(P().total(p))}</strong></div>
-      <div class="acts">${acoes}${zap}${cancela}</div></article>`;
+      <div class="acts">${acoes}${zap}<button class="btn sm" data-act="imprimir" data-id="${p.id}">${svg('print')}Imprimir comanda</button>${cancela}</div></article>`;
   }
 
   function pagina(){

@@ -6,7 +6,8 @@ DS.V.Layout = (function(){
   const $ = s => document.querySelector(s);
 
   function link(rota, atual, ic, txt, badge){
-    return `<a class="nl ${atual === rota ? 'on' : ''}" href="#${rota}" data-act="fecha">${svg(ic)}<span>${txt}</span>${badge ? `<span class="bdg">${badge}</span>` : ''}</a>`;
+    const base = atual === 'acompanhar' ? location.pathname : '';   // sai da página ?pedido=... ao ir para outra
+    return `<a class="nl ${atual === rota ? 'on' : ''}" href="${base}#${rota}" data-act="fecha">${svg(ic)}<span>${txt}</span>${badge ? `<span class="bdg">${badge}</span>` : ''}</a>`;
   }
 
   function menuLateral(rota){
@@ -18,10 +19,11 @@ DS.V.Layout = (function(){
       nav = `<div class="nav-t">Operação</div><nav class="nav">${link('pedidos', rota, 'orders', 'Pedidos', novos || '')}${link('mesas', rota, 'table', 'Mesas')}${link('novo', rota, 'plus', 'Novo pedido')}</nav>
         <div class="nav-t">Cadastro</div><nav class="nav">${link('itens', rota, 'list', 'Itens do cardápio')}${link('ajustes', rota, 'gear', 'Ajustes')}</nav>`;
     } else {
-      const q = DS.M.Carrinho.qtd();
+      const q = DS.M.Carrinho.qtd(), ult = DS.M.Pedido.ultimo();
+      const meu = ult ? `<a class="nl ${rota === 'acompanhar' && S.acomp.id === ult.id ? 'on' : ''}" href="${esc(DS.M.Whats.linkAcompanhamento(ult.id))}">${svg('receipt')}<span>Meu pedido #${esc(ult.numero)}</span></a>` : '';
       nav = `<div class="nav-t">Cardápio</div><nav class="nav">${link('cardapio', rota, 'book', 'Ver cardápio')}
-        ${S.categorias.map(c => `<button class="nl" data-act="cat" data-id="${c.id}"><span style="width:20px"></span><span>${esc(c.nome)}</span></button>`).join('')}</nav>
-        <div class="nav-t">Pedido</div><nav class="nav"><button class="nl" data-act="abreCarrinho">${svg('bag')}<span>Meu pedido</span>${q ? `<span class="bdg">${q}</span>` : ''}</button></nav>`;
+        ${rota === 'acompanhar' ? '' : S.categorias.map(c => `<button class="nl" data-act="cat" data-id="${c.id}"><span style="width:20px"></span><span>${esc(c.nome)}</span></button>`).join('')}</nav>
+        <div class="nav-t">Pedido</div><nav class="nav"><button class="nl" data-act="abreCarrinho">${svg('bag')}<span>Carrinho</span>${q ? `<span class="bdg">${q}</span>` : ''}</button>${meu}</nav>`;
     }
     const rodape = staff
       ? `<div class="who"><i>F</i><div><b>Funcionário</b><small>Painel da equipe</small></div></div><button class="nl" data-act="sair">${svg('out')}<span>Sair</span></button>`
@@ -36,11 +38,11 @@ DS.V.Layout = (function(){
     let meio, dir;
     if(rota === 'acompanhar'){
       const d = S.acomp && S.acomp.dados;
-      return `<h1 class="top-title">${esc(d ? d.restaurante.nome : S.rest.nome)}</h1><span class="top-sp"></span>` + tema;
+      return `<h1 class="top-title">${esc(d ? d.restaurante.nome : S.rest.nome)}</h1><span class="top-sp"></span>` + tema + `<a class="btn" href="${location.pathname}#cardapio">Voltar ao cardápio</a>`;
     }
     if(ehCardapio){
       meio = `<label class="search">${svg('search')}<input id="busca" type="search" placeholder="Buscar no cardápio" aria-label="Buscar no cardápio" autocomplete="off"></label><span class="top-sp"></span>`;
-      dir = tema + `<button class="ib" data-act="abreCarrinho" aria-label="Abrir pedido">${svg('bag')}${q ? `<span class="bdg">${q}</span>` : ''}</button>`;
+      dir = tema + `<button class="ib" data-act="abreCarrinho" aria-label="Abrir carrinho">${svg('bag')}${q ? `<span class="bdg">${q}</span>` : ''}</button>`;
     } else {
       meio = `<h1 class="top-title">${TITULOS[rota] || ''}</h1><span class="top-sp"></span>`;
       dir = staff

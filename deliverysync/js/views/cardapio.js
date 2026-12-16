@@ -10,10 +10,62 @@ DS.V.Cardapio = (function(){
         ${p.disp ? `<button class="btn pri sm" data-act="add" data-id="${p.id}">${svg('plus')}Adicionar</button>` : `<span class="hint">Indisponível</span>`}</div></div></article>`;
   }
 
+  // tela de revisão: tudo o que vai ser enviado, com o frete, antes do "Confirmar pedido"
+  function revisao(C){
+    const f = C.form, ent = C.modo === 'Entrega', mesa = DS.S.mesas.find(m => m.id === C.mesaSel), km = C.km();
+    const itens = C.itens.map(i => `<div class="rv-it"><b class="q">${i.qtd}x</b><div><span>${esc(i.nome)}</span>${i.obs ? `<small>${esc(i.obs)}</small>` : ''}</div><span>${brl(i.qtd * i.preco)}</span></div>`).join('');
+    const onde = ent
+      ? `<div class="rv-bl"><span class="rv-t">Entregar em</span><p>${esc(C.endereco())}</p>${km != null ? `<small>${String(km).replace('.', ',')} km do restaurante</small>` : C.frete.padrao ? '<small>Frete padrão: o restaurante confirma o valor final com você.</small>' : ''}</div>`
+      : `<div class="rv-bl"><span class="rv-t">Mesa</span><p>Mesa ${mesa ? mesa.numero : '?'}</p></div>`;
+    const contato = [f.nome.trim(), f.tel.trim()].filter(Boolean).map(esc).join(' · ');
+    return `<div class="db">
+      <p class="hint" style="margin-bottom:14px">Confira tudo antes de enviar. Depois, em <b>Meu pedido</b>, você acompanha cada etapa e pode cancelar enquanto o restaurante não aceitar.</p>
+      <div class="rv-bl"><span class="rv-t">Itens</span>${itens}</div>
+      ${onde}
+      ${contato ? `<div class="rv-bl"><span class="rv-t">Contato</span><p>${contato}</p></div>` : ''}
+      <div class="rv-bl"><span class="rv-t">Pagamento</span><p>${esc(f.forma)}</p><small>O pagamento é feito na ${ent ? 'entrega' : 'mesa'}.</small></div>
+    </div>
+    <div class="df">${C.err ? `<p class="err" role="alert">${esc(C.err)}</p>` : ''}
+      <div class="tot"><span>Subtotal</span><span>${brl(C.subtotal())}</span></div>
+      ${ent ? `<div class="tot"><span>Taxa de entrega</span><span>${C.taxa() > 0 ? brl(C.taxa()) : 'Grátis'}</span></div>` : ''}
+      <div class="tot g"><span>Total</span><span>${brl(C.total())}</span></div>
+      <button class="btn pri blk" id="btnConfirmar" data-act="finalizar" style="min-height:50px;font-size:16px" ${C.enviando ? 'disabled' : ''}>${C.enviando ? 'Enviando…' : 'Confirmar pedido'}</button>
+      <button class="btn blk" data-act="voltar" ${C.enviando ? 'disabled' : ''}>Voltar e editar</button>
+    </div>`;
+  }
+
+  // endereço em campos: CEP preenche rua, bairro e cidade
+  function enderecoCampos(C){
+    const f = C.form, cp = C.cep;
+    return `<div class="fld"><span>CEP</span><div class="cep-row">
+        <input class="in" id="f-cep" data-bind="Cart.form.cep" data-chg="cep" value="${esc(f.cep)}" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="postal-code">
+        <button class="btn" data-act="buscaCep" ${cp.carregando ? 'disabled' : ''}>${cp.carregando ? 'Buscando…' : 'Buscar'}</button></div>
+        ${cp.erro ? `<p class="err" role="alert">${esc(cp.erro)}</p>` : ''}</div>
+      <label class="fld"><span>Rua</span><input class="in" id="f-rua" data-bind="Cart.form.rua" value="${esc(f.rua)}" autocomplete="address-line1"></label>
+      <div class="two2" style="grid-template-columns:1fr 1.4fr"><label class="fld"><span>Número</span><input class="in" id="f-num" data-bind="Cart.form.num" value="${esc(f.num)}" inputmode="numeric" placeholder="ex.: 120" autocomplete="off"></label>
+        <label class="fld"><span>Complemento <em>(opcional)</em></span><input class="in" id="f-comp" data-bind="Cart.form.comp" value="${esc(f.comp)}" placeholder="apto, bloco, referência" autocomplete="address-line2"></label></div>
+      <label class="fld"><span>Bairro</span><input class="in" id="f-bairro" data-bind="Cart.form.bairro" value="${esc(f.bairro)}" autocomplete="off"></label>
+      <div class="two2" style="grid-template-columns:2.2fr 1fr"><label class="fld"><span>Cidade</span><input class="in" id="f-cidade" data-bind="Cart.form.cidade" value="${esc(f.cidade)}" autocomplete="address-level2"></label>
+        <label class="fld"><span>UF</span><input class="in" id="f-uf" data-bind="Cart.form.uf" value="${esc(f.uf)}" maxlength="2" style="text-transform:uppercase" autocomplete="address-level1"></label></div>`;
+  }
+
+  // caixa do frete por distância, logo abaixo do endereço
+  function freteBox(C){
+    const f = C.frete, ok = C.freteOk(), kmTxt = n => String(n).replace('.', ',');
+    let corpo;
+    if(f.calculando) corpo = '<p class="hint">Calculando a distância…</p>';
+    else if(ok && f.km != null) corpo = `<p class="fr-ok"><b>${kmTxt(f.km)} km</b> até você · frete <b>${brl(C.taxa())}</b></p><p class="hint">${esc(f.rotulo)}</p>`;
+    else if(ok && f.padrao) corpo = `<p class="fr-ok">Frete padrão <b>${brl(C.taxa())}</b></p><p class="hint">O restaurante confirma o valor final com você.</p>`;
+    else corpo = '<p class="hint">Preencha o endereço acima e toque em calcular.</p>';
+    const erro = f.erro ? `<p class="err" role="alert">${esc(f.erro)}</p>${f.fora ? '' : `<button class="btn sm" data-act="fretePadrao">Usar taxa padrão (${brl(DS.S.rest.taxa)})</button>`}` : '';
+    return `<div class="frete"><div class="fr-top"><span>Frete por distância</span>
+      <button class="btn sm" data-act="calcFrete" ${f.calculando ? 'disabled' : ''}>${ok ? 'Recalcular' : 'Calcular frete'}</button></div>${corpo}${erro}</div>`;
+  }
+
   function pagina(){
     const S = DS.S, r = S.rest;
     return `<section class="card hero"><div><h2>${esc(r.nome)}</h2><p>${esc(r.banner)}</p></div>
-        <div class="facts"><div class="fact">Preparo médio<b>${r.preparo} min</b></div><div class="fact">Entrega<b>${r.taxa > 0 ? brl(r.taxa) : 'Grátis'}</b></div></div></section>
+        <div class="facts"><div class="fact">Preparo médio<b>${r.preparo} min</b></div><div class="fact">Entrega<b>${DS.M.Frete.ativo() ? (r.taxa > 0 ? 'a partir de ' + brl(r.taxa) : 'por distância') : (r.taxa > 0 ? brl(r.taxa) : 'Grátis')}</b></div></div></section>
       <div id="lista">${S.categorias.map(c => {
         const ps = S.produtos.filter(p => p.cat === c.id);
         return ps.length ? `<section class="cat" id="cat-${c.id}"><div class="sec-h"><h2>${esc(c.nome)}</h2><span>${ps.length} ${ps.length === 1 ? 'item' : 'itens'}</span></div><div class="grid">${ps.map(produto).join('')}</div></section>` : '';
@@ -22,7 +74,8 @@ DS.V.Cardapio = (function(){
 
   function gaveta(){
     const S = DS.S, C = DS.M.Carrinho, staff = S.papel === 'funcionario', f = C.form, ent = C.modo === 'Entrega';
-    const h = `<div class="dh"><h2>${staff ? 'Novo pedido' : 'Seu pedido'}</h2><button class="ib" data-act="fecha" aria-label="Fechar">${svg('close')}</button></div>`;
+    const cab = t => `<div class="dh"><h2>${t}</h2><button class="ib" data-act="fecha" aria-label="Fechar">${svg('close')}</button></div>`;
+    const h = cab(staff ? 'Novo pedido' : C.enviado ? 'Pedido enviado' : 'Seu carrinho');
 
     // confirmação: o pedido já está no sistema; o cliente recebe o link de acompanhamento ao vivo
     if(C.enviado && !staff){
@@ -40,6 +93,8 @@ DS.V.Cardapio = (function(){
       return h + `<div class="db"><div class="empty"><p>${staff ? 'Adicione itens pelo cardápio.' : 'Seu pedido está vazio.'}</p><br><button class="btn pri" data-act="fecha">Ver o cardápio</button></div></div>`;
     }
 
+    if(C.revisando && !staff) return cab('Confirme seu pedido') + revisao(C);
+
     return h + `<div class="db">
       ${C.itens.map((i, ix) => `<div class="ci"><div class="ci-top"><span>${esc(i.nome)}</span><span>${brl(i.qtd * i.preco)}</span></div>
         <div class="ci-bot"><div class="qty"><button data-act="menos" data-i="${ix}" aria-label="Diminuir">−</button><b>${i.qtd}</b><button data-act="mais" data-i="${ix}" aria-label="Aumentar">+</button></div>
@@ -48,17 +103,17 @@ DS.V.Cardapio = (function(){
       ${!ent ? `<label class="fld"><span>Número da mesa</span><select class="in" id="f-mesa" data-bind="Cart.mesaSel"><option value="">Escolha a mesa</option>${S.mesas.map(m => `<option value="${m.id}" ${C.mesaSel === m.id ? 'selected' : ''}>Mesa ${m.numero}</option>`).join('')}</select></label>` : ''}
       <label class="fld"><span>${staff ? 'Nome do cliente' : 'Seu nome'}${staff && !ent ? ' <em>(opcional)</em>' : ''}</span><input class="in" id="f-nome" data-bind="Cart.form.nome" value="${esc(f.nome)}" autocomplete="name"></label>
       <label class="fld"><span>WhatsApp ${!ent || staff ? '<em>(opcional)</em>' : '<em>(o restaurante avisa por ele)</em>'}</span><input class="in" id="f-tel" data-bind="Cart.form.tel" value="${esc(f.tel)}" inputmode="tel" placeholder="(00) 90000-0000" autocomplete="tel"></label>
-      ${ent ? `<label class="fld"><span>Endereço de entrega</span><textarea class="in" id="f-end" data-bind="Cart.form.end" rows="2" autocomplete="street-address">${esc(f.end)}</textarea></label>` : ''}
+      ${ent ? enderecoCampos(C) + (DS.M.Frete.ativo() ? freteBox(C) : '') : ''}
       <div class="fld"><span>Pagamento</span>
         <div class="pay">${['Pix', 'Cartão', 'Dinheiro'].map(x => `<button class="${f.forma === x ? 'on' : ''}" data-act="forma" data-f="${x}">${x}</button>`).join('')}</div>
         ${staff ? '' : '<p class="hint">O pagamento é feito na entrega ou na mesa.</p>'}</div>
     </div>
     <div class="df">${C.err ? `<p class="err" role="alert">${esc(C.err)}</p>` : ''}
       <div class="tot"><span>Subtotal</span><span>${brl(C.subtotal())}</span></div>
-      ${ent ? `<div class="tot"><span>Taxa de entrega</span><span>${brl(C.taxa())}</span></div>` : ''}
+      ${ent ? `<div class="tot"><span>Taxa de entrega</span><span>${DS.M.Frete.ativo() && !C.freteOk() ? 'a partir de ' : ''}${brl(C.taxa())}</span></div>` : ''}
       <div class="tot g"><span>Total</span><span>${brl(C.total())}</span></div>
-      <button class="btn ${staff ? 'pri' : 'pri'} blk" id="btnFinalizar" data-act="${staff ? 'registrar' : 'finalizar'}" style="min-height:50px;font-size:16px" ${C.enviando ? 'disabled' : ''}>${C.enviando ? 'Enviando…' : staff ? 'Registrar pedido' : 'Finalizar pedido'}</button>
-      ${staff ? '' : '<p class="note">Você recebe um link para acompanhar o pedido ao vivo.</p>'}
+      <button class="btn ${staff ? 'pri' : 'pri'} blk" id="btnFinalizar" data-act="${staff ? 'registrar' : 'revisar'}" style="min-height:50px;font-size:16px" ${C.enviando ? 'disabled' : ''}>${C.enviando ? 'Enviando…' : staff ? 'Registrar pedido' : 'Revisar pedido'}</button>
+      ${staff ? '' : '<p class="note">Você confere tudo antes de enviar.</p>'}
     </div>`;
   }
 

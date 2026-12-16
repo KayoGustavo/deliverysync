@@ -15,18 +15,22 @@ DS.M.Store = (function(){
     email:'', senha:'', loginErr:'', entrando:false,
     acomp:{id:null, dados:null, erro:'', carregando:true, aoVivo:false}
   });
+  const endVazio = () => ({cep:'', rua:'', num:'', comp:'', bairro:'', cidade:'', uf:'', loc:'', rotulo:''});
   const vazio = () => ({
-    rest:{nome:'Restaurante', cor:'#FF6B00', taxa:0, preparo:30, banner:'', logo:'', whats:''},
+    rest:{nome:'Restaurante', cor:'#FF6B00', taxa:0, preparo:30, banner:'', logo:'', whats:'', freteModo:'fixo', kmIncluso:2, porKm:1.5, raioMax:10, lat:null, lon:null, end:endVazio()},
     categorias:[], produtos:[], mesas:[], entregadores:[], pedidos:[], caixa:[]
   });
 
   // ---------- linhas do banco -> objetos que as views já conhecem ----------
-  const deConfig = r => ({nome:r.nome, cor:r.cor, taxa:Number(r.taxa), preparo:Number(r.preparo), banner:r.banner || '', logo:r.logo || '', whats:r.whats || ''});
+  const num = (v, d) => v == null ? d : Number(v);
+  const deConfig = r => ({nome:r.nome, cor:r.cor, taxa:Number(r.taxa), preparo:Number(r.preparo), banner:r.banner || '', logo:r.logo || '', whats:r.whats || '',
+    freteModo:r.frete_modo || 'fixo', kmIncluso:num(r.frete_km_incluso, 2), porKm:num(r.frete_por_km, 1.5), raioMax:num(r.frete_raio_max, 10),
+    lat:num(r.lat, null), lon:num(r.lon, null), end:Object.assign(endVazio(), r.endereco || {})});
   const deProduto = r => ({id:r.id, cat:r.categoria_id, nome:r.nome, desc:r.descricao || '', preco:Number(r.preco), disp:r.disponivel});
   const deMesa = r => ({id:r.id, numero:r.numero, status:r.status, desde:r.aberta_em ? Date.parse(r.aberta_em) : null});
   const dePedido = r => ({
     id:r.id, numero:r.numero, tipo:r.tipo, mesaId:r.mesa_id, cliente:r.cliente_nome || '', tel:r.cliente_tel || '', end:r.endereco || '',
-    status:r.status, itens:r.itens || [], taxa:Number(r.taxa_entrega), forma:r.forma_pagamento, criado:Date.parse(r.criado_em),
+    status:r.status, itens:r.itens || [], taxa:Number(r.taxa_entrega), km:num(r.distancia_km, null), forma:r.forma_pagamento, criado:Date.parse(r.criado_em),
     fechado:r.fechado, pago:r.pago, origem:r.origem, entId:r.entregador_id
   });
   const deCaixa = r => ({valor:Number(r.valor), forma:r.forma, quando:Date.parse(r.quando), ref:r.ref});
@@ -117,7 +121,8 @@ DS.M.Store = (function(){
   async function salvarConfig(){
     const r = DS.S.rest;
     ok(await db().from('config_restaurante').update({
-      nome:r.nome, cor:r.cor, banner:r.banner, logo:r.logo, whats:DS.M.Whats.numero(r.whats), taxa:r.taxa, preparo:r.preparo
+      nome:r.nome, cor:r.cor, banner:r.banner, logo:r.logo, whats:DS.M.Whats.numero(r.whats), taxa:r.taxa, preparo:r.preparo,
+      frete_modo:r.freteModo, frete_km_incluso:r.kmIncluso, frete_por_km:r.porKm, frete_raio_max:Math.max(0.1, r.raioMax), lat:r.lat, lon:r.lon, endereco:r.end
     }).eq('id', 1));
   }
   function salvarConfigAgendado(){   // campos de texto: espera a pessoa parar de digitar

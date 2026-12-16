@@ -18,6 +18,18 @@ DS.C.Acompanhar = (function(){
     R.topo(); R.conteudo();
   }
 
+  const A = DS.C.acoes;
+  A.pedirCancelar = () => { const a = DS.S.acomp; a.confirmando = true; a.erroCancel = ''; R.conteudo(); };
+  A.naoCancelar = () => { DS.S.acomp.confirmando = false; R.conteudo(); };
+  A.cancelarMeu = async () => {
+    const a = DS.S.acomp; if(a.cancelando) return;
+    a.cancelando = true; a.erroCancel = ''; R.conteudo();
+    try{ await DS.M.Pedido.cancelarCliente(a.id); }
+    catch(e){ a.erroCancel = e.message; }
+    a.cancelando = false; a.confirmando = false;
+    await atualizar();
+  };
+
   function iniciar(id){
     const a = DS.S.acomp;
     a.id = id;

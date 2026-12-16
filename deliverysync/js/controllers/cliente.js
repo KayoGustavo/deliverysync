@@ -16,20 +16,64 @@
   A.menos = el => { Cart.menos(+el.dataset.i); R.carrinho(); };
   A.modo = el => { Cart.modo = el.dataset.m; Cart.err = ''; R.gaveta(); };
   A.forma = el => { Cart.form.forma = el.dataset.f; R.gaveta(); };
+  // frete por distância: acha o endereço no mapa, mede a rota e mostra o valor antes de finalizar
+  A.calcFrete = async () => {
+    const F = DS.M.Frete, f = Cart.frete, end = Cart.endereco();
+    if(f.calculando) return;
+    if(!Cart.enderecoOk()){ Cart.err = 'Preencha rua, número, bairro e cidade antes de calcular o frete.'; R.gaveta(); return; }
+    Object.assign(f, {calculando:true, erro:'', fora:false, padrao:false, km:null, endCalc:''}); Cart.err = ''; R.gaveta();
+    try{
+      const r = await F.calcular(Cart.paraMapa()), max = DS.S.rest.raioMax;
+      if(r.km > max){ f.erro = 'Esse endereço fica a ' + String(r.km).replace('.', ',') + ' km, fora da nossa área de entrega (máximo ' + String(max).replace('.', ',') + ' km).'; f.fora = true; }
+      else Object.assign(f, {km:r.km, rotulo:r.rotulo, endCalc:F.norm(end)});
+    }catch(e){ f.erro = e.message; }
+    f.calculando = false; R.gaveta();
+  };
+  // mapa fora do ar: segue com a taxa padrão e o restaurante confirma o valor
+  A.fretePadrao = () => {
+    Object.assign(Cart.frete, {km:null, padrao:true, erro:'', fora:false, endCalc:DS.M.Frete.norm(Cart.endereco())}); Cart.err = ''; R.gaveta();
+  };
+  // CEP: preenche rua, bairro e cidade; o cliente só completa o número
+  async function buscaCep(forca){
+    const c = DS.M.Cep.so(Cart.form.cep), f = Cart.form;
+    if(c.length !== 8 || Cart.cep.carregando || (!forca && Cart.cep.ultimo === c)) return;
+    Cart.cep.carregando = true; Cart.cep.erro = ''; R.gaveta();
+    try{
+      const r = await DS.M.Cep.buscar(c);
+      Object.assign(f, {rua:r.rua || f.rua, bairro:r.bairro || f.bairro, cidade:r.cidade, uf:r.uf});
+      Cart.cep.ultimo = c;
+    }catch(e){ Cart.cep.erro = e.message; }
+    Cart.cep.carregando = false; R.gaveta();
+    const n = document.getElementById(Cart.cep.erro ? 'f-cep' : (f.rua ? 'f-num' : 'f-rua')); if(n) n.focus();
+  }
+  A.buscaCep = () => buscaCep(true);
+  DS.C.mudancas.cep = el => { Cart.form.cep = DS.M.Cep.fmt(el.value); el.value = Cart.form.cep; return buscaCep(false); };
+
   A.outro = () => { Cart.enviado = null; R.gaveta(); R.fecha(); };
+
+  // cliente: primeiro confere tudo na tela de revisão; só o "Confirmar pedido" grava de verdade
+  A.revisar = () => {
+    const erro = Cart.valida(false);
+    if(erro){ Cart.err = erro; R.gaveta(); return; }
+    Cart.err = ''; Cart.revisando = true; R.gaveta();
+    const db = document.querySelector('#drawer .db'); if(db) db.scrollTop = 0;
+  };
+  A.voltar = () => { Cart.revisando = false; Cart.err = ''; R.gaveta(); };
 
   // cliente: grava o pedido no banco e mostra o link de acompanhamento
   A.finalizar = async () => {
     if(Cart.enviando) return;
     const erro = Cart.valida(false);
-    if(erro){ Cart.err = erro; R.gaveta(); return; }
+    if(erro){ Cart.err = erro; Cart.revisando = false; R.gaveta(); return; }
     Cart.enviando = true; Cart.err = ''; R.gaveta();
     try{
       const r = await DS.M.Pedido.criar(Cart);
       Cart.enviado = {id:r.id, numero:r.numero, link:DS.M.Whats.linkAcompanhamento(r.id), pedido:{
         id:r.id, numero:r.numero, tipo:Cart.modo === 'Entrega' ? 'Delivery' : 'Mesa', mesaId:Cart.mesaSel,
-        cliente:Cart.form.nome.trim(), tel:Cart.form.tel, end:Cart.form.end.trim(), forma:Cart.form.forma,
-        taxa:Cart.taxa(), itens:Cart.itens.map(i => ({qtd:i.qtd, nome:i.nome, preco:i.preco, obs:i.obs}))}};
+        cliente:Cart.form.nome.trim(), tel:Cart.form.tel, end:Cart.endereco(), forma:Cart.form.forma,
+        taxa:Cart.taxa(), km:Cart.km(), itens:Cart.itens.map(i => ({qtd:i.qtd, nome:i.nome, preco:i.preco, obs:i.obs}))}};
+      DS.M.Pedido.lembrar(r.id, r.numero);
+      Cart.revisando = false;
       Cart.esvaziaItens();
     }catch(e){ Cart.err = e.message; }
     Cart.enviando = false;
