@@ -6,7 +6,7 @@ const ORS_API_KEY = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImRmZjh
 window.DS = window.DS || { M:{}, V:{}, C:{} };
 
 DS.M.Frete = (function(){
-  const BASE = 'https://api.openrouteservice.org';
+  const BASE = 'https://api.heigit.org';
   const temChave = () => ORS_API_KEY.length > 20 && !/COLE-AQUI/i.test(ORS_API_KEY);
   const norm = t => String(t || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -37,7 +37,7 @@ DS.M.Frete = (function(){
   async function geocode(texto, foco){
     const q = new URLSearchParams({api_key:ORS_API_KEY, text:texto, 'boundary.country':'BR', size:'1'});
     if(foco && foco.lat != null){ q.set('focus.point.lat', foco.lat); q.set('focus.point.lon', foco.lon); }
-    const j = await pede(BASE + '/geocode/search?' + q);
+    const j = await pede(BASE + '/pelias/v1/search?' + q);
     const f = j.features && j.features[0];
     if(!f) return null;
     return {lon:f.geometry.coordinates[0], lat:f.geometry.coordinates[1], label:f.properties.label || texto};
@@ -49,7 +49,7 @@ DS.M.Frete = (function(){
     if(e.bairro) q.set('neighbourhood', e.bairro);
     if(e.uf) q.set('region', e.uf);
     if(foco && foco.lat != null){ q.set('focus.point.lat', foco.lat); q.set('focus.point.lon', foco.lon); }
-    const j = await pede(BASE + '/geocode/search/structured?' + q);
+    const j = await pede(BASE + '/pelias/v1/search/structured?' + q);
     const f = j.features && j.features[0];
     if(f) return {lon:f.geometry.coordinates[0], lat:f.geometry.coordinates[1], label:f.properties.label || e.texto};
     return geocode(e.texto, foco);
@@ -58,7 +58,7 @@ DS.M.Frete = (function(){
   // metros por ruas entre dois pontos
   async function rota(de, para){
     const q = new URLSearchParams({api_key:ORS_API_KEY, start:de.lon + ',' + de.lat, end:para.lon + ',' + para.lat});
-    const j = await pede(BASE + '/v2/directions/driving-car?' + q);
+    const j = await pede(BASE + '/openrouteservice/v2/directions/driving-car?' + q);
     const f = j.features && j.features[0];
     if(!f) throw new Error('Não achei um caminho até esse endereço.');
     return f.properties.summary.distance;
