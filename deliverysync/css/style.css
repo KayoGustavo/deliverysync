@@ -267,3 +267,14 @@ body.publico .content{margin:0 auto;max-width:640px}
 .cc{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .cc .hint{margin:8px 0 0}
 .cc-sim .acts{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+/* frete por distância (gaveta do pedido) */
+.frete{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 14px;background:var(--surface2)}
+.frete .fr-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;font-size:14px}
+.frete p{margin:8px 0 0}
+.frete .btn.sm{margin-top:8px}
+.frete .fr-top .btn.sm{margin-top:0}
+.fr-ok{font-size:14.5px}
+
+/* endereço em campos (CEP) */
+.cep-row{display:flex;gap:8px}
+.cep-row .in{flex:1;min-width:0}
