@@ -67,16 +67,44 @@ DS.M.Frete = (function(){
     return melhor(await pede(BASE + '/pelias/v1/search?' + q), texto);
   }
 
-  // endereço em campos separados -> ponto no mapa; se a busca estruturada não achar a rua, tenta o texto inteiro
+  // "Rua Quinze de Novembro" costuma estar no mapa como "Rua XV de Novembro" ou "15 de Novembro" (e o inverso).
+  // Devolve o nome original + as outras formas de escrever a mesma data.
+  const EXT = ['primeiro','dois','tres','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','catorze','quinze','dezesseis','dezessete','dezoito','dezenove','vinte','vinte e um','vinte e dois','vinte e tres','vinte e quatro','vinte e cinco','vinte e seis','vinte e sete','vinte e oito','vinte e nove','trinta','trinta e um'];
+  const sa = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const romano = n => { let r = '', v = [[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]; v.forEach(([x, l]) => { while(n >= x){ r += l; n -= x; } }); return r; };
+  const deRomano = t => { const m = {i:1, v:5, x:10}; let n = 0; for(let i = 0; i < t.length; i++){ const c = m[t[i]], d = m[t[i + 1]]; n += d > c ? -c : c; } return n; };
+  function variantes(rua){
+    const base = String(rua || '').trim(), t = sa(base);
+    const ext = EXT.slice().sort((a, b) => b.length - a.length).join('|');
+    const re = new RegExp('\\b(' + ext + '|\\d{1,2}|[ivx]{1,4})\\s+de\\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\\b');
+    const m = t.match(re); if(!m) return [base];
+    const tok = m[1];
+    const n = /^\d+$/.test(tok) ? +tok : /^[ivx]+$/.test(tok) ? deRomano(tok) : (EXT.indexOf(tok) + 1);
+    if(!(n >= 1 && n <= 31)) return [base];
+    const formas = [String(n), romano(n), EXT[n - 1]].filter(f => sa(f) !== tok);
+    return [base].concat(formas.map(f => t.replace(re, f + ' de ' + m[2])));
+  }
+
+  // endereço em campos separados -> ponto no mapa. Tenta, nesta ordem, até achar rua/endereço exato:
+  // campos (com e sem bairro) -> texto inteiro -> outras formas do nome da rua -> coordenadas do CEP -> bairro
   async function geocodeEndereco(e, foco){
-    const q = new URLSearchParams({api_key:ORS_API_KEY, address:e.rua + ', ' + e.num, locality:e.cidade, country:'BR', size:'5'});
-    if(e.bairro) q.set('neighbourhood', e.bairro);
-    if(e.uf) q.set('region', e.uf);
-    if(foco && foco.lat != null){ q.set('focus.point.lat', foco.lat); q.set('focus.point.lon', foco.lon); }
-    let g = melhor(await pede(BASE + '/pelias/v1/search/structured?' + q), e.texto);
-    if(!g || g.nivel !== 'exato'){
-      const g2 = await geocode(e.texto, foco);
-      if(g2 && (!g || g2.nivel === 'exato')) g = g2;
+    const estr = async (rua, comBairro) => {
+      const q = new URLSearchParams({api_key:ORS_API_KEY, address:rua + ', ' + e.num, locality:e.cidade, country:'BR', size:'5'});
+      if(comBairro && e.bairro) q.set('neighbourhood', e.bairro);
+      if(e.uf) q.set('region', e.uf);
+      if(foco && foco.lat != null){ q.set('focus.point.lat', foco.lat); q.set('focus.point.lon', foco.lon); }
+      return melhor(await pede(BASE + '/pelias/v1/search/structured?' + q), e.texto);
+    };
+    const texto = rua => e.texto.replace(e.rua, rua);
+    const vs = variantes(e.rua);
+    let g = null;
+    const guarda = x => { if(x && (!g || (x.nivel === 'exato' && g.nivel !== 'exato'))) g = x; return g && g.nivel === 'exato'; };
+    if(guarda(await estr(vs[0], true))) return g;
+    if(guarda(await estr(vs[0], false))) return g;
+    if(guarda(await geocode(e.texto, foco))) return g;
+    for(const v of vs.slice(1)){
+      if(guarda(await estr(v, false))) return g;
+      if(guarda(await geocode(texto(v), foco))) return g;
     }
     if(!g || g.nivel !== 'exato'){
       const c = await coordCep(e.cep);
@@ -104,5 +132,5 @@ DS.M.Frete = (function(){
     return {km:Math.round(m / 100) / 10, rotulo:g.label};
   }
 
-  return { temChave, norm, ativo, taxa, geocode, geocodeEndereco, calcular };
+  return { temChave, norm, ativo, taxa, geocode, geocodeEndereco, calcular, variantes };
 })();
