@@ -3,9 +3,6 @@
 Sistema leve para restaurante pequeno com entrega e mesas: **cardápio digital, painel da equipe e acompanhamento do pedido ao vivo**.
 HTML, CSS e JavaScript puros (sem build, sem servidor próprio), com banco e tempo real no **Supabase**.
 
-> **Status: projeto de estudo e teste.** Funciona do começo ao fim, mas não foi feito para uso comercial sem os ajustes
-> listados em [Limites conhecidos](#limites-conhecidos).
-
 ## O que ele faz
 
 **Cliente (sem login)**
@@ -68,19 +65,6 @@ Também existe a coluna `endereco` (jsonb) em `config_restaurante`, para o ender
 - O cliente cria pedido pela função `criar_pedido`, que calcula **preço, taxa e total no servidor**. A página de acompanhamento usa um código aleatório (uuid) e não mostra telefone.
 - **Proteção contra spam** (em `criar_pedido`, só para pedidos do cardápio): telefone válido; no máximo 2 pedidos Pendentes por telefone e 3 por mesa; 8 pedidos por hora por telefone; trava geral em 40 pedidos Pendentes.
 - O cancelamento pelo cliente só funciona em pedido Pendente e é feito por função do banco.
-
-## Limites conhecidos
-
-- **Os km do frete vêm do navegador.** O banco confere o raio e recalcula o preço, mas não consegue provar a distância. Um usuário malicioso poderia mandar km menores. A correção é calcular o frete numa Edge Function.
-- **A chave do mapa fica no código** e quem abrir o site pode vê-la. Serve para teste; para uso real, mova o cálculo para o servidor.
-- **O mapa grátis falha em cidade pequena** (ruas que não estão no OpenStreetMap). Os planos de reserva (CEP, variações do nome) reduzem isso, mas não eliminam. O Google Maps é mais certeiro, mas exige cartão.
-- **O ORS grátis tem cota diária**, e cada tentativa de endereço pode usar até 3 consultas.
-- **Sem confirmação de pagamento online.** O pagamento (Pix, cartão ou dinheiro) é feito na entrega ou na mesa. Não há integração com gateway.
-- **Sem alerta sonoro** de pedido novo no painel.
-- **O anti-spam reduz o abuso, mas não elimina**: quem usar vários telefones ainda passa. O próximo passo seria captcha.
-- **A política de privacidade é um modelo**, não parecer jurídico. Revise antes de usar com clientes reais.
-- **O plano grátis do Supabase pausa o projeto após um período sem uso** e não tem backup automático.
-- Não há testes automatizados no repositório.
 
 ## Estrutura (MVC)
 
