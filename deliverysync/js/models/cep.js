@@ -31,7 +31,7 @@ DS.M.Cep = (function(){
   // só o que o mapa precisa (sem complemento)
   function paraMapa(f){
     const uf = t(f.uf).toUpperCase();
-    return {rua:t(f.rua), num:t(f.num), bairro:t(f.bairro), cidade:t(f.cidade), uf,
+    return {rua:t(f.rua), num:t(f.num), bairro:t(f.bairro), cidade:t(f.cidade), uf, cep:so(f.cep),
       texto:[t(f.rua) + ', ' + t(f.num), t(f.bairro), t(f.cidade), uf, 'Brasil'].filter(Boolean).join(', ')};
   }
 
