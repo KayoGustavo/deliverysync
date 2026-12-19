@@ -4,7 +4,7 @@ DS.M.Carrinho = (function(){
   const vazio = () => ({nome:'', tel:'', cep:'', rua:'', num:'', comp:'', bairro:'', cidade:'', uf:'', forma:'Pix'});
   const freteVazio = () => ({km:null, rotulo:'', endCalc:'', calculando:false, erro:'', fora:false, padrao:false});
   const C = {
-    itens:[], modo:'Mesa', mesaSel:'', form:vazio(), frete:freteVazio(), revisando:false, cep:{carregando:false, erro:'', ultimo:''}, err:'', enviado:null, enviando:false,
+    itens:[], modo:'Mesa', mesaSel:'', form:vazio(), frete:freteVazio(), revisando:false, aceite:false, cep:{carregando:false, erro:'', ultimo:''}, err:'', enviado:null, enviando:false,
 
     qtd(){ return C.itens.reduce((s, i) => s + i.qtd, 0); },
     subtotal(){ return C.itens.reduce((s, i) => s + i.qtd * i.preco, 0); },
@@ -48,7 +48,7 @@ DS.M.Carrinho = (function(){
 
     // depois de finalizar: limpa os itens, mas mantém nome e telefone para o próximo pedido
     esvaziaItens(){ C.itens = []; C.err = ''; },
-    zera(){ C.itens = []; C.modo = 'Mesa'; C.mesaSel = ''; C.form = vazio(); C.frete = freteVazio(); C.revisando = false; C.cep = {carregando:false, erro:'', ultimo:''}; C.err = ''; C.enviado = null; C.enviando = false; }
+    zera(){ C.itens = []; C.modo = 'Mesa'; C.mesaSel = ''; C.form = vazio(); C.frete = freteVazio(); C.revisando = false; C.aceite = false; C.cep = {carregando:false, erro:'', ultimo:''}; C.err = ''; C.enviado = null; C.enviando = false; }
   };
   return C;
 })();

@@ -11,6 +11,21 @@ DS.V.Cardapio = (function(){
   }
 
   // tela de revisão: tudo o que vai ser enviado, com o frete, antes do "Confirmar pedido"
+  // consentimento (LGPD): checkbox + política em texto corrido, sem sair da tela
+  function privacidade(C){
+    const r = DS.S.rest, nome = esc(r.nome), contato = r.whats ? `pelo WhatsApp ${esc(r.whats)}` : 'diretamente no restaurante';
+    return `<label class="priv-ck"><input type="checkbox" data-chg="aceite" ${C.aceite ? 'checked' : ''}>
+        <span>Li e concordo com a <b>Política de Privacidade</b> e autorizo o uso dos meus dados para este pedido.</span></label>
+      <details class="priv"><summary>Ler a Política de Privacidade</summary>
+        <p><b>Quem cuida dos seus dados:</b> ${nome}, que recebe o seu pedido.</p>
+        <p><b>O que coletamos:</b> nome, WhatsApp, endereço de entrega (quando for entrega) e os itens e observações do pedido.</p>
+        <p><b>Para quê:</b> preparar e entregar o pedido e avisar você sobre cada etapa, inclusive por WhatsApp. Não usamos seus dados para outra finalidade e não os vendemos.</p>
+        <p><b>Quem vê:</b> a equipe do restaurante e o entregador, só o necessário para a entrega. Para o sistema funcionar, os dados ficam guardados num serviço de hospedagem de banco de dados. O CEP é consultado no ViaCEP e, quando o frete é por distância, o endereço é enviado a um serviço de mapas para calcular a rota.</p>
+        <p><b>Por quanto tempo:</b> pelo tempo necessário para atender o pedido e cumprir obrigações do restaurante.</p>
+        <p><b>Seus direitos:</b> você pode pedir acesso, correção ou exclusão dos seus dados, ou saber com quem foram compartilhados, ${contato}.</p>
+      </details>`;
+  }
+
   function revisao(C){
     const f = C.form, ent = C.modo === 'Entrega', mesa = DS.S.mesas.find(m => m.id === C.mesaSel), km = C.km();
     const itens = C.itens.map(i => `<div class="rv-it"><b class="q">${i.qtd}x</b><div><span>${esc(i.nome)}</span>${i.obs ? `<small>${esc(i.obs)}</small>` : ''}</div><span>${brl(i.qtd * i.preco)}</span></div>`).join('');
@@ -24,6 +39,7 @@ DS.V.Cardapio = (function(){
       ${onde}
       ${contato ? `<div class="rv-bl"><span class="rv-t">Contato</span><p>${contato}</p></div>` : ''}
       <div class="rv-bl"><span class="rv-t">Pagamento</span><p>${esc(f.forma)}</p><small>O pagamento é feito na ${ent ? 'entrega' : 'mesa'}.</small></div>
+      ${privacidade(C)}
     </div>
     <div class="df">${C.err ? `<p class="err" role="alert">${esc(C.err)}</p>` : ''}
       <div class="tot"><span>Subtotal</span><span>${brl(C.subtotal())}</span></div>

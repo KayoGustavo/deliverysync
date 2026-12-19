@@ -58,6 +58,7 @@
     Cart.err = ''; Cart.revisando = true; R.gaveta();
     const db = document.querySelector('#drawer .db'); if(db) db.scrollTop = 0;
   };
+  DS.C.mudancas.aceite = t => { Cart.aceite = t.checked; };
   A.voltar = () => { Cart.revisando = false; Cart.err = ''; R.gaveta(); };
 
   // cliente: grava o pedido no banco e mostra o link de acompanhamento
@@ -65,6 +66,7 @@
     if(Cart.enviando) return;
     const erro = Cart.valida(false);
     if(erro){ Cart.err = erro; Cart.revisando = false; R.gaveta(); return; }
+    if(!Cart.aceite){ Cart.err = 'Marque a caixa da Política de Privacidade para enviar o pedido.'; R.gaveta(); return; }
     Cart.enviando = true; Cart.err = ''; R.gaveta();
     try{
       const r = await DS.M.Pedido.criar(Cart);

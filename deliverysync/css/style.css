@@ -278,3 +278,10 @@ body.publico .content{margin:0 auto;max-width:640px}
 /* endereço em campos (CEP) */
 .cep-row{display:flex;gap:8px}
 .cep-row .in{flex:1;min-width:0}
+
+/* consentimento de privacidade (LGPD) */
+.priv-ck{display:flex;gap:10px;align-items:flex-start;margin:14px 0 6px;font-size:14px;line-height:1.4;cursor:pointer}
+.priv-ck input{width:20px;height:20px;margin-top:1px;flex:none;accent-color:var(--brand,#FF6B00)}
+.priv{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.priv summary{cursor:pointer;color:var(--brand,#FF6B00);font-weight:600}
+.priv p{margin:8px 0 0}
