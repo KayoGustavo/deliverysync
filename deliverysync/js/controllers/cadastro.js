@@ -17,6 +17,104 @@
     rd.readAsDataURL(f);
   };
 
+  // ---- itens e categorias do cardápio ----
+  DS.Ed = DS.Ed || {catAberto:false, f:null};
+  const Ed = DS.Ed, I = DS.M.Imagem;
+  const msg = e => (e && e.message) || 'Algo deu errado. Tente de novo.';
+  const lista = () => R.conteudo();
+
+  // janela do editor
+  const caixa = () => {
+    let m = document.getElementById('modal-itens');
+    if(!m){ m = document.createElement('div'); m.id = 'modal-itens'; m.className = 'mdl'; document.body.appendChild(m); }
+    return m;
+  };
+  function desenha(foco){
+    const m = caixa(); m.innerHTML = DS.V.Cadastro.editor(); m.hidden = false;
+    document.body.classList.add('mdl-open');
+    if(foco){ const x = document.getElementById(foco); if(x) x.focus(); }
+  }
+  function fecha(){
+    const m = document.getElementById('modal-itens'); if(m){ m.hidden = true; m.innerHTML = ''; }
+    document.body.classList.remove('mdl-open'); Ed.f = null;
+  }
+  // foto enviada nesta janela e não usada: sai do Storage para não deixar lixo
+  const descarta = f => { if(f && f.novaFoto) St.apagarImagem(f.novaFoto); };
+
+  A.novoItem = () => {
+    if(!DS.S.categorias.length){ L.aviso('Crie uma categoria primeiro (botão Categorias)'); Ed.catAberto = true; lista(); return; }
+    Ed.f = {id:null, nome:'', desc:'', preco:'', cat:DS.S.categorias[0].id, disp:true, img:'', original:'', novaFoto:'', erro:'', salvando:false, enviando:false};
+    desenha('ed-nome');
+  };
+  A.editaItem = el => {
+    const p = prod(el.dataset.id); if(!p) return;
+    Ed.f = {id:p.id, nome:p.nome, desc:p.desc, preco:p.preco.toFixed(2).replace('.', ','), cat:p.cat || (DS.S.categorias[0] || {}).id, disp:p.disp,
+      img:p.img, original:p.img, novaFoto:'', erro:'', salvando:false, enviando:false};
+    desenha('ed-nome');
+  };
+  A.fechaEditor = () => { if(Ed.f && Ed.f.salvando) return; descarta(Ed.f); fecha(); };
+  document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && Ed.f) A.fechaEditor(); });
+
+  A.imgPadrao = el => { const f = Ed.f; if(!f || f.enviando) return; descarta(f); f.novaFoto = ''; f.img = 'p:' + el.dataset.k; desenha(); };
+  A.imgAuto = () => { const f = Ed.f; if(!f || f.enviando) return; descarta(f); f.novaFoto = ''; f.img = ''; desenha(); };
+  G.edDisp = el => { if(Ed.f) Ed.f.disp = el.checked; };
+  G.imgFoto = async el => {
+    const f = Ed.f, arq = el.files && el.files[0]; if(!f || !arq) return;
+    f.erro = ''; f.enviando = true; desenha();
+    try{
+      const blob = await I.reduzir(arq), url = await St.enviarImagem(blob);
+      descarta(f); f.novaFoto = url; f.img = url;
+    }catch(e){ f.erro = msg(e); }
+    f.enviando = false; if(Ed.f === f) desenha();
+  };
+
+  // aceita 24,90 / 24.90 / 1.234,50
+  const parsePreco = t => { let x = String(t).trim().replace(/\s/g, ''); x = x.indexOf(',') >= 0 ? x.replace(/\./g, '').replace(',', '.') : x; const n = Number(x); return x !== '' && isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
+  A.salvaItem = async () => {
+    const f = Ed.f; if(!f || f.salvando || f.enviando) return;
+    const preco = parsePreco(f.preco);
+    f.erro = !f.nome.trim() ? 'Informe o nome do item.' : !(preco >= 0) ? 'Informe um preço válido (ex.: 24,90).' : !f.cat ? 'Escolha a categoria.' : '';
+    if(f.erro){ desenha(); return; }
+    f.salvando = true; desenha();
+    const dados = {cat:f.cat, nome:f.nome, desc:f.desc, preco, disp:f.disp, img:f.img};
+    try{
+      if(f.id) await St.atualizarProduto(f.id, dados); else await St.criarProduto(dados);
+      if(I.foto(f.original) && f.original !== f.img) St.apagarImagem(f.original);   // trocou ou tirou a foto antiga
+      f.salvando = false; fecha(); lista(); L.aviso(f.id ? 'Item salvo' : 'Item criado');
+    }catch(e){ f.salvando = false; f.erro = msg(e); desenha(); }
+  };
+  A.excluiItem = async () => {
+    const f = Ed.f; if(!f || !f.id || f.salvando) return;
+    if(!confirm('Excluir "' + f.nome + '"? Pedidos antigos não são afetados.')) return;
+    f.salvando = true; desenha();
+    try{
+      const antiga = f.original; await St.excluirProduto(f.id);
+      if(I.foto(antiga)) St.apagarImagem(antiga); descarta(f);
+      f.salvando = false; fecha(); lista(); L.aviso('Item excluído');
+    }catch(e){ f.salvando = false; f.erro = msg(e); desenha(); }
+  };
+  A.itemMove = async el => { try{ if(await St.mover('produtos', el.dataset.id, +el.dataset.d)) lista(); }catch(e){ L.aviso(msg(e)); } };
+
+  // categorias
+  A.catPainel = () => { Ed.catAberto = !Ed.catAberto; lista(); };
+  A.catNova = async () => {
+    const i = document.getElementById('nova-cat'), nome = i ? i.value.trim() : '';
+    if(!nome){ L.aviso('Escreva o nome da categoria'); return; }
+    try{ await St.criarCategoria(nome); lista(); L.aviso('Categoria criada'); const n = document.getElementById('nova-cat'); if(n) n.focus(); }catch(e){ L.aviso(msg(e)); }
+  };
+  G.catNome = async el => {
+    const c = DS.S.categorias.find(x => x.id === el.dataset.id), nome = el.value.trim();
+    if(!c) return; if(!nome){ el.value = c.nome; L.aviso('A categoria precisa de um nome'); return; }
+    try{ await St.renomearCategoria(c.id, nome); L.aviso('Categoria renomeada'); R.menu(); }catch(e){ el.value = c.nome; L.aviso(msg(e)); }
+  };
+  A.catMove = async el => { try{ if(await St.mover('categorias', el.dataset.id, +el.dataset.d)){ lista(); R.menu(); } }catch(e){ L.aviso(msg(e)); } };
+  A.catExcluir = async el => {
+    const c = DS.S.categorias.find(x => x.id === el.dataset.id); if(!c) return;
+    if(DS.S.produtos.some(p => p.cat === c.id)){ L.aviso('Mova ou exclua os itens de "' + c.nome + '" antes'); return; }
+    if(!confirm('Excluir a categoria "' + c.nome + '"?')) return;
+    try{ await St.excluirCategoria(c.id); lista(); R.menu(); L.aviso('Categoria excluída'); }catch(e){ L.aviso(msg(e)); }
+  };
+
   A.cor = async el => { DS.S.rest.cor = el.dataset.c; L.aplicaMarca(); R.conteudo(); R.menu(); await St.salvarConfig(); };
   A.tiraLogo = async () => { DS.S.rest.logo = ''; await St.salvarConfig(); R.conteudo(); R.menu(); };
   // CEP do restaurante: preenche rua, bairro e cidade

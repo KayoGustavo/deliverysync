@@ -34,6 +34,9 @@ DS.V.H = (function(){
     pizza:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 43L6 13C16 6 32 6 42 13z" fill="var(--gold)" stroke="var(--ico)" stroke-width="2.4" stroke-linejoin="round"/><path d="M7 14C16 8 32 8 41 14" fill="none" stroke="var(--brand)" stroke-width="5" stroke-linecap="round"/><circle cx="19" cy="20" r="3.2" fill="#C8341C"/><circle cx="29" cy="21" r="3" fill="#C8341C"/><circle cx="24" cy="30" r="3" fill="#C8341C"/></svg>',
     fries:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="12" y="9" width="5" height="20" rx="2" fill="var(--gold)" stroke="var(--ico)" stroke-width="2"/><rect x="19" y="5" width="5" height="24" rx="2" fill="var(--gold)" stroke="var(--ico)" stroke-width="2"/><rect x="26" y="8" width="5" height="21" rx="2" fill="var(--gold)" stroke="var(--ico)" stroke-width="2"/><rect x="33" y="11" width="5" height="18" rx="2" fill="var(--gold)" stroke="var(--ico)" stroke-width="2"/><path d="M9 24h30l-3 19H12z" fill="var(--brand)" stroke="var(--ico)" stroke-width="2.4" stroke-linejoin="round"/></svg>',
     drink:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 14h22l-3 29H16z" fill="#fff" stroke="var(--ico)" stroke-width="2.4" stroke-linejoin="round"/><path d="M14.3 25h19.4l-1.7 18H16z" fill="var(--brand)"/><rect x="11" y="10" width="26" height="5" rx="2" fill="var(--gold)" stroke="var(--ico)" stroke-width="2.2"/><path d="M27 10l4-7h6" fill="none" stroke="var(--ico)" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    dessert:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 38V24h34v14z" fill="#fff" stroke="var(--ico)" stroke-width="2.4" stroke-linejoin="round"/><path d="M7 24c0-5 5-6 8-4 3-4 8-4 11 0 3-3 9-3 11 1 3-1 4 1 4 3z" fill="var(--brand)" stroke="var(--ico)" stroke-width="2.4" stroke-linejoin="round"/><path d="M7 31h34" stroke="var(--gold)" stroke-width="3"/><circle cx="24" cy="14" r="3.5" fill="#C8341C" stroke="var(--ico)" stroke-width="2"/><path d="M24 10.5c0-3 2-4.5 4-5" fill="none" stroke="var(--ico)" stroke-width="2" stroke-linecap="round"/></svg>',
+    salad:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="16" cy="20" r="6" fill="#6BB04F" stroke="var(--ico)" stroke-width="2"/><circle cx="27" cy="16" r="7" fill="#7DC15E" stroke="var(--ico)" stroke-width="2"/><circle cx="34" cy="22" r="4.5" fill="#C8341C" stroke="var(--ico)" stroke-width="2"/><path d="M6 25h36a18 16 0 0 1-36 0z" fill="#fff" stroke="var(--ico)" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 31h24" stroke="var(--brand)" stroke-width="3" stroke-linecap="round"/></svg>',
+    hotdog:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="18" width="36" height="16" rx="8" fill="var(--gold)" stroke="var(--ico)" stroke-width="2.4"/><rect x="3" y="21" width="42" height="9" rx="4.5" fill="#C8341C" stroke="var(--ico)" stroke-width="2.4"/><path d="M9 25.5l4-3 4 6 4-6 4 6 4-6 4 6 4-3" fill="none" stroke="var(--gold)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     plate:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="#fff" stroke="var(--ico)" stroke-width="2.4"/><circle cx="24" cy="24" r="10" fill="none" stroke="var(--brand)" stroke-width="3"/></svg>'
   };
   function icoFor(catId){
@@ -41,5 +44,16 @@ DS.V.H = (function(){
     return /lanche|burg/.test(n) ? ICO.burger : /pizza/.test(n) ? ICO.pizza : /por[cç]/.test(n) ? ICO.fries : /bebida|suco|refri/.test(n) ? ICO.drink : ICO.plate;
   }
 
-  return { esc, brl, sc, mins, svg, MARK, icoFor };
+  // imagens padrão que a equipe escolhe ao cadastrar um item
+  const PADROES = [['burger', 'Lanche'], ['hotdog', 'Cachorro-quente'], ['pizza', 'Pizza'], ['fries', 'Porção'], ['plate', 'Prato'], ['salad', 'Salada'], ['dessert', 'Sobremesa'], ['drink', 'Bebida']];
+  const arte = k => ICO[k] || ICO.plate;
+  // o que aparece no quadrado do item: foto enviada, imagem padrão escolhida ou, sem nada, o desenho da categoria
+  function imgProd(p){
+    const I = DS.M.Imagem;
+    if(I.foto(p.img)) return `<img src="${esc(p.img)}" alt="" loading="lazy" decoding="async">`;
+    if(I.padrao(p.img)) return arte(I.chave(p.img));
+    return icoFor(p.cat);
+  }
+
+  return { esc, brl, sc, mins, svg, MARK, icoFor, PADROES, arte, imgProd };
 })();

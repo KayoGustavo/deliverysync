@@ -1,14 +1,76 @@
 /* VIEW · cadastro: itens do cardápio e ajustes do restaurante */
 DS.V.Cadastro = (function(){
-  const { esc } = DS.V.H;
+  const H = DS.V.H, { esc, svg } = H;
   const CORES = ['#FF6B00', '#E53935', '#D81B60', '#8E24AA', '#1E88E5', '#00897B', '#43A047', '#F9A825'];
 
+  // ---- itens do cardápio: lista por categoria, com editor (criar, editar, excluir, foto) ----
+  const ED = () => DS.Ed || {catAberto:false, f:null};
+
+  function linhaItem(p, ix, total){
+    return `<div class="it-row ${p.disp ? '' : 'off'}">
+      <div class="ic sm">${H.imgProd(p)}</div>
+      <div class="it-t"><b>${esc(p.nome)}</b><small>${esc(p.desc) || 'Sem descrição'}</small></div>
+      <input class="in it-preco" type="number" step="0.10" min="0" value="${p.preco.toFixed(2)}" data-chg="preco" data-id="${p.id}" aria-label="Preço de ${esc(p.nome)}">
+      <label class="switch"><input type="checkbox" data-chg="disp" data-id="${p.id}" ${p.disp ? 'checked' : ''} aria-label="Disponível: ${esc(p.nome)}"><i></i></label>
+      <div class="it-ac">
+        <button class="btn sm" data-act="itemMove" data-id="${p.id}" data-d="-1" ${ix === 0 ? 'disabled' : ''} aria-label="Subir ${esc(p.nome)}">↑</button>
+        <button class="btn sm" data-act="itemMove" data-id="${p.id}" data-d="1" ${ix === total - 1 ? 'disabled' : ''} aria-label="Descer ${esc(p.nome)}">↓</button>
+        <button class="btn sm" data-act="editaItem" data-id="${p.id}">Editar</button>
+      </div></div>`;
+  }
+
+  function painelCategorias(){
+    const S = DS.S, n = S.categorias.length;
+    return `<section class="card pad cat-box"><div class="sec-h"><h2>Categorias</h2><span>Nome, ordem no cardápio e exclusão</span></div>
+      ${S.categorias.map((c, i) => `<div class="cat-row">
+        <input class="in" value="${esc(c.nome)}" maxlength="40" data-chg="catNome" data-id="${c.id}" aria-label="Nome da categoria">
+        <button class="btn sm" data-act="catMove" data-id="${c.id}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir categoria">↑</button>
+        <button class="btn sm" data-act="catMove" data-id="${c.id}" data-d="1" ${i === n - 1 ? 'disabled' : ''} aria-label="Descer categoria">↓</button>
+        <button class="btn sm dng" data-act="catExcluir" data-id="${c.id}">Excluir</button></div>`).join('')}
+      <div class="cat-row"><input class="in" id="nova-cat" maxlength="40" placeholder="Nova categoria (ex.: Sobremesas)" aria-label="Nova categoria">
+        <button class="btn pri sm" data-act="catNova">Adicionar</button></div></section>`;
+  }
+
   function itens(){
-    const S = DS.S;
-    return `<div class="card tbl-wrap"><table><thead><tr><th>Item</th><th>Categoria</th><th>Preço (R$)</th><th>Disponível</th></tr></thead><tbody>
-      ${S.produtos.map(p => `<tr><td><b>${esc(p.nome)}</b></td><td>${esc((S.categorias.find(c => c.id === p.cat) || {}).nome)}</td>
-        <td><input class="in" style="width:110px" type="number" step="0.10" min="0" value="${p.preco.toFixed(2)}" data-chg="preco" data-id="${p.id}" aria-label="Preço de ${esc(p.nome)}"></td>
-        <td><label class="switch"><input type="checkbox" data-chg="disp" data-id="${p.id}" ${p.disp ? 'checked' : ''} aria-label="Disponível: ${esc(p.nome)}"><i></i></label></td></tr>`).join('')}</tbody></table></div>`;
+    const S = DS.S, e = ED();
+    const grupos = S.categorias.map(c => ({nome:c.nome, lista:S.produtos.filter(p => p.cat === c.id)}));
+    const solto = S.produtos.filter(p => !S.categorias.some(c => c.id === p.cat));
+    if(solto.length) grupos.push({nome:'Sem categoria', lista:solto});
+    return `<div class="it-bar"><button class="btn pri" data-act="novoItem">${svg('plus')}Novo item</button>
+        <button class="btn" data-act="catPainel" aria-expanded="${!!e.catAberto}">Categorias</button></div>
+      ${e.catAberto ? painelCategorias() : ''}
+      ${S.produtos.length ? '' : '<p class="hint" style="margin:10px 0">Nenhum item ainda. Toque em <b>Novo item</b>.</p>'}
+      ${grupos.filter(g => g.lista.length).map(g => `<section class="card it-grp"><div class="it-gh"><h2>${esc(g.nome)}</h2><span>${g.lista.length} ${g.lista.length === 1 ? 'item' : 'itens'}</span></div>
+        ${g.lista.map((p, i) => linhaItem(p, i, g.lista.length)).join('')}</section>`).join('')}`;
+  }
+
+  // janela de criar/editar item (desenhada pelo controller dentro de #modal-itens)
+  function editor(){
+    const e = ED(), f = e.f; if(!f) return '';
+    const S = DS.S, I = DS.M.Imagem, novo = !f.id;
+    const prev = H.imgProd({img:f.img, cat:f.cat});
+    return `<div class="mdl-bg" data-act="fechaEditor"></div>
+      <div class="mdl-box" role="dialog" aria-modal="true" aria-label="${novo ? 'Novo item' : 'Editar item'}">
+        <div class="mdl-h"><h2>${novo ? 'Novo item' : 'Editar item'}</h2><button class="btn sm" data-act="fechaEditor">Fechar</button></div>
+        <div class="mdl-b">
+          <div class="ed-img"><div class="ic big">${prev}</div>
+            <div class="ed-img-ac"><label class="btn sm ${f.enviando ? 'dis' : ''}">${f.enviando ? 'Enviando…' : 'Enviar foto'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" data-chg="imgFoto" ${f.enviando ? 'disabled' : ''} hidden></label>
+              ${f.img ? '<button class="btn sm" data-act="imgAuto">Tirar imagem</button>' : ''}
+              <small class="hint">${I.foto(f.img) ? 'Foto enviada.' : I.padrao(f.img) ? 'Imagem padrão.' : 'Sem imagem: usa o desenho da categoria.'}</small></div></div>
+          <div class="ed-pad" role="group" aria-label="Imagens padrão">${H.PADROES.map(([k, nome]) =>
+            `<button type="button" class="pad-b ${f.img === 'p:' + k ? 'on' : ''}" data-act="imgPadrao" data-k="${k}" title="${nome}" aria-label="${nome}" aria-pressed="${f.img === 'p:' + k}">${H.arte(k)}<span>${nome}</span></button>`).join('')}</div>
+          <label class="fld"><span>Nome</span><input class="in" id="ed-nome" data-bind="Ed.f.nome" maxlength="80" value="${esc(f.nome)}"></label>
+          <label class="fld"><span>Descrição <em>(opcional)</em></span><textarea class="in" rows="3" maxlength="300" data-bind="Ed.f.desc">${esc(f.desc)}</textarea></label>
+          <div class="two2"><label class="fld"><span>Preço (R$)</span><input class="in" id="ed-preco" inputmode="decimal" placeholder="0,00" data-bind="Ed.f.preco" value="${esc(f.preco)}"></label>
+            <label class="fld"><span>Categoria</span><select class="in" data-bind="Ed.f.cat">${S.categorias.map(c => `<option value="${c.id}" ${f.cat === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label></div>
+          <label class="ed-disp"><span class="switch"><input type="checkbox" data-chg="edDisp" ${f.disp ? 'checked' : ''}><i></i></span><span>Disponível no cardápio</span></label>
+          ${f.erro ? `<p class="err" role="alert">${esc(f.erro)}</p>` : ''}
+        </div>
+        <div class="mdl-f">${novo ? '<span></span>' : '<button class="btn dng" data-act="excluiItem">Excluir item</button>'}
+          <div><button class="btn" data-act="fechaEditor">Cancelar</button>
+          <button class="btn pri" data-act="salvaItem" ${f.salvando || f.enviando ? 'disabled' : ''}>${f.salvando ? 'Salvando…' : 'Salvar'}</button></div></div>
+      </div>`;
   }
 
   function ajustes(){
@@ -55,5 +117,5 @@ DS.V.Cadastro = (function(){
         <div style="display:flex;gap:8px;margin-top:12px"><input class="in" id="novoEnt" placeholder="Nome do entregador" aria-label="Nome do novo entregador"><button class="btn" data-act="addEnt">Adicionar</button></div></section></div>`;
   }
 
-  return { itens, ajustes };
+  return { itens, editor, ajustes };
 })();

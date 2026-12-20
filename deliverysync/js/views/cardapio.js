@@ -1,10 +1,10 @@
 /* VIEW · cardápio e gaveta do pedido (o que o cliente vê; a equipe reaproveita em "Novo pedido") */
 DS.V.Cardapio = (function(){
-  const { esc, brl, svg, icoFor } = DS.V.H;
+  const { esc, brl, svg, imgProd } = DS.V.H;
 
   function produto(p){
     return `<article class="item ${p.disp ? '' : 'off'}" data-busca="${esc((p.nome + ' ' + p.desc).toLowerCase())}">
-      <div class="ic">${icoFor(p.cat)}</div>
+      <div class="ic">${imgProd(p)}</div>
       <div><h3>${esc(p.nome)}</h3><p>${esc(p.desc)}</p>
         <div class="row"><span class="price">${brl(p.preco)}</span>
         ${p.disp ? `<button class="btn pri sm" data-act="add" data-id="${p.id}">${svg('plus')}Adicionar</button>` : `<span class="hint">Indisponível</span>`}</div></div></article>`;
