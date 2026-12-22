@@ -16,4 +16,5 @@
     DS.S.comanda = null; R.tudo(); L.aviso('Mesa ' + numero + ' fechada: ' + brl(total));
   };
   DS.C.mudancas.servico = el => { DS.S.servico = el.checked; R.conteudo(); };
+  DS.C.mudancas.formaConta = el => { DS.S.formaConta = el.value; R.conteudo(); };   // com Pix, aparece o QR Code da conta
 })();

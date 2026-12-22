@@ -7,15 +7,17 @@ DS.C.Acompanhar = (function(){
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   let canal = null, timer = null;
 
-  async function atualizar(){
-    const a = DS.S.acomp;
+  async function atualizar(forca){
+    const a = DS.S.acomp, antes = JSON.stringify([a.dados, a.erro, a.carregando]);
     try{
       a.dados = await DS.M.Pedido.acompanhar(a.id);
       a.erro = a.dados ? '' : 'Não encontramos este pedido.';
       if(a.dados && a.dados.restaurante.cor){ DS.S.rest.cor = a.dados.restaurante.cor; DS.V.Layout.aplicaMarca(); }
     }catch(e){ if(!a.dados) a.erro = e.message; }
     a.carregando = false;
-    R.topo(); R.conteudo();
+    R.topo();
+    // a consulta a cada 20 s só redesenha quando algo mudou (não atrapalha quem está copiando o código Pix)
+    if(forca === true || antes !== JSON.stringify([a.dados, a.erro, a.carregando])) R.conteudo();
   }
 
   const A = DS.C.acoes;
@@ -27,7 +29,16 @@ DS.C.Acompanhar = (function(){
     try{ await DS.M.Pedido.cancelarCliente(a.id); }
     catch(e){ a.erroCancel = e.message; }
     a.cancelando = false; a.confirmando = false;
-    await atualizar();
+    await atualizar(true);
+  };
+
+  // Pix copia e cola (página do cliente e fechamento da conta na mesa)
+  A.pixCopiar = async el => {
+    const code = el.dataset.code || '', L = DS.V.Layout;
+    try{ await navigator.clipboard.writeText(code); L.aviso('Código Pix copiado'); return; }catch(e){}
+    const i = el.parentElement.querySelector('.pix-code');
+    if(i){ i.focus(); i.select(); try{ if(document.execCommand('copy')){ L.aviso('Código Pix copiado'); return; } }catch(e){} }
+    L.aviso('Toque no campo, segure e escolha Copiar');
   };
 
   function iniciar(id){

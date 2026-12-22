@@ -146,6 +146,23 @@
     f.loc = F.norm(DS.M.Cep.compor(f)); f.rotulo = g.label;
     await St.salvarConfig(); R.conteudo(); L.aviso('Local salvo: ' + g.label);
   };
+  // ---- Pix manual (Ajustes) ----
+  G.pixTipo = el => { const f = DS.S.pixf; f.tipo = el.value; f.erro = ''; R.conteudo(); const c = document.getElementById('pix-chave'); if(c) c.focus(); };
+  A.pixSalva = async () => {
+    const f = DS.S.pixf, P = DS.M.Pix, n = P.normaliza(f.tipo, f.chave), nome = P.limpa(f.nome, 25), cidade = P.limpa(f.cidade, 15);
+    f.erro = n.erro || (!nome ? 'Informe o nome do recebedor (letras e números).' : !cidade ? 'Informe a cidade (letras e números).' : '');
+    if(f.erro){ R.conteudo(); return; }
+    try{ await St.salvarPix({chave:n.chave, nome, cidade}); DS.S.pixf = null; L.aviso('Pix salvo'); }
+    catch(e){ f.erro = msg(e); }
+    R.conteudo();
+  };
+  A.pixTeste = () => { DS.S.pixf.teste = !DS.S.pixf.teste; R.conteudo(); };
+  A.pixRemove = async () => {
+    if(!confirm('Remover o Pix? O cliente que escolher Pix vai pagar na entrega.')) return;
+    try{ await St.salvarPix({chave:'', nome:'', cidade:''}); DS.S.pixf = null; L.aviso('Pix removido'); }catch(e){ L.aviso(msg(e)); }
+    R.conteudo();
+  };
+
   A.addEnt = async () => {
     const nome = document.getElementById('novoEnt').value.trim(); if(!nome) return;
     await St.adicionarEntregador(nome); R.conteudo();

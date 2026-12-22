@@ -38,7 +38,7 @@ DS.V.Cardapio = (function(){
       <div class="rv-bl"><span class="rv-t">Itens</span>${itens}</div>
       ${onde}
       ${contato ? `<div class="rv-bl"><span class="rv-t">Contato</span><p>${contato}</p></div>` : ''}
-      <div class="rv-bl"><span class="rv-t">Pagamento</span><p>${esc(f.forma)}</p><small>O pagamento é feito na ${ent ? 'entrega' : 'mesa'}.</small></div>
+      <div class="rv-bl"><span class="rv-t">Pagamento</span><p>${esc(f.forma)}</p><small>${ent && f.forma === 'Pix' && DS.M.Pix.ativo() ? 'Depois de enviar o pedido, você recebe o QR Code do Pix para pagar.' : 'O pagamento é feito na ' + (ent ? 'entrega' : 'mesa') + '.'}</small></div>
       ${privacidade(C)}
     </div>
     <div class="df">${C.err ? `<p class="err" role="alert">${esc(C.err)}</p>` : ''}
@@ -99,7 +99,8 @@ DS.V.Cardapio = (function(){
       return h + `<div class="db"><div class="ok-box"><div class="tick">${svg('tick')}</div><h3>Pedido #${e.numero} enviado</h3>
         <p class="hint">O restaurante já recebeu. Guarde o link abaixo para ver cada etapa do pedido, ao vivo.</p>
         <input class="in" readonly value="${esc(e.link)}" aria-label="Link de acompanhamento" onfocus="this.select()" style="margin:14px 0 0;font-size:13px">
-        <a class="btn pri blk" href="${esc(e.link)}" target="_blank" rel="noopener">Acompanhar meu pedido</a>
+        ${e.pedido.tipo === 'Delivery' && e.pedido.forma === 'Pix' && DS.M.Pix.ativo() ? '<p class="hint" style="margin-top:12px"><b>Falta pagar o Pix.</b> Toque no botão abaixo para ver o QR Code.</p>' : ''}
+        <a class="btn pri blk" href="${esc(e.link)}" target="_blank" rel="noopener">${e.pedido.tipo === 'Delivery' && e.pedido.forma === 'Pix' && DS.M.Pix.ativo() ? 'Pagar com Pix e acompanhar' : 'Acompanhar meu pedido'}</a>
         <button class="btn blk" data-act="copiaLink" data-link="${esc(e.link)}">Copiar link</button>
         ${DS.M.Whats.numero(S.rest.whats).length >= 12 ? `<a class="btn wa blk" href="${esc(DS.M.Whats.checkout(e.pedido))}" target="_blank" rel="noopener" style="min-height:42px;font-size:14.5px">${svg('wa')}Enviar resumo ao restaurante no WhatsApp</a>` : ''}
         <button class="btn blk" data-act="outro">Fazer outro pedido</button></div></div>`;
@@ -122,7 +123,7 @@ DS.V.Cardapio = (function(){
       ${ent ? enderecoCampos(C) + (DS.M.Frete.ativo() ? freteBox(C) : '') : ''}
       <div class="fld"><span>Pagamento</span>
         <div class="pay">${['Pix', 'Cartão', 'Dinheiro'].map(x => `<button class="${f.forma === x ? 'on' : ''}" data-act="forma" data-f="${x}">${x}</button>`).join('')}</div>
-        ${staff ? '' : '<p class="hint">O pagamento é feito na entrega ou na mesa.</p>'}</div>
+        ${staff ? '' : ent && f.forma === 'Pix' && DS.M.Pix.ativo() ? '<p class="hint">Depois de enviar o pedido, você recebe o QR Code do Pix para pagar.</p>' : '<p class="hint">O pagamento é feito na entrega ou na mesa.</p>'}</div>
     </div>
     <div class="df">${C.err ? `<p class="err" role="alert">${esc(C.err)}</p>` : ''}
       <div class="tot"><span>Subtotal</span><span>${brl(C.subtotal())}</span></div>

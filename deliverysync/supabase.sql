@@ -27,13 +27,32 @@ create table config_restaurante (
     logo     text not null default '',                            -- imagem em data URL (até ~500 KB)
     whats    text not null default '' check (whats ~ '^[0-9]*$'), -- só dígitos, com 55 + DDD
     taxa     numeric(10,2) not null default 5 check (taxa >= 0),
-    preparo  int not null default 30 check (preparo > 0)
+    preparo  int not null default 30 check (preparo > 0),
+    -- frete: 'fixo' = sempre a taxa acima; 'distancia' = taxa + (km acima do incluso) x valor por km
+    frete_modo       text not null default 'fixo' check (frete_modo in ('fixo','distancia')),
+    frete_km_incluso numeric(5,2) not null default 2  check (frete_km_incluso >= 0),
+    frete_por_km     numeric(10,2) not null default 1.5 check (frete_por_km >= 0),
+    frete_raio_max   numeric(5,2) not null default 10 check (frete_raio_max > 0),
+    lat              numeric(9,6),                                -- local do restaurante
+    lon              numeric(9,6),
+    endereco         jsonb,                                       -- endereço do restaurante em campos (CEP, rua, número...)
+    -- Pix manual: a chave e o nome/cidade do recebedor; o QR Code é gerado no navegador, sem gateway
+    pix_chave        text not null default '',
+    pix_nome         text not null default '',
+    pix_cidade       text not null default '',
+    constraint config_pix_ok check (
+        char_length(pix_chave) <= 77 and char_length(pix_nome) <= 25 and char_length(pix_cidade) <= 15
+        and (pix_chave = '' or (
+            pix_chave ~ '^(\d{11}|\d{14}|\+55\d{10,11}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})$'
+            and btrim(pix_nome) <> '' and btrim(pix_cidade) <> ''))
+    )
 );
 
 create table categorias (
     id     text primary key default gen_random_uuid()::text,
     nome   text not null,
-    ordem  int not null default 0
+    ordem  int not null default 0,
+    constraint categorias_nome_ok check (char_length(btrim(nome)) between 1 and 40)
 );
 
 create table produtos (
@@ -43,7 +62,10 @@ create table produtos (
     descricao     text not null default '',
     preco         numeric(10,2) not null check (preco >= 0),
     disponivel    boolean not null default true,
-    ordem         int not null default 0
+    ordem         int not null default 0,
+    imagem        text,                                       -- 'p:burger' (imagem padrão) ou https da foto enviada; vazio = automática
+    constraint produtos_imagem_ok check (imagem is null or (length(imagem) <= 500 and imagem ~ '^(p:[a-z]+|https://.+)$')),
+    constraint produtos_texto_ok  check (char_length(btrim(nome)) between 1 and 80 and char_length(descricao) <= 300)
 );
 
 create table mesas (
@@ -78,12 +100,14 @@ create table pedidos (
                      check (status in ('Pendente','Em Preparo','Pronto','Em Rota','Entregue','Cancelado')),
     forma_pagamento  text check (forma_pagamento in ('Pix','Cartão','Dinheiro')),
     taxa_entrega     numeric(10,2) not null default 0,
+    distancia_km     numeric(6,2),
     itens            jsonb not null default '[]',        -- [{pid, nome, qtd, preco, obs}] com preço do momento do pedido
     total            numeric(10,2) not null default 0,
     entregador_id    text references entregadores(id) on delete set null,
     origem           text not null default 'Cardápio' check (origem in ('Cardápio','Balcão')),
     fechado          boolean not null default false,     -- conta da mesa já paga
     pago             boolean not null default false,     -- entrega já lançada no caixa
+    pix_pago_em      timestamptz,                        -- quando a equipe confirmou o Pix (vazio = ainda não)
     criado_em        timestamptz not null default now(),
     check ((tipo = 'Mesa' and mesa_id is not null) or (tipo = 'Delivery' and endereco is not null))
 );
@@ -110,13 +134,14 @@ $$;
 -- p_itens: [{"pid":"p1","qtd":2,"obs":"sem cebola"}]   Devolve {id, numero, total}
 create function criar_pedido(
     p_tipo text, p_mesa_id text, p_nome text, p_tel text, p_endereco text,
-    p_forma text, p_origem text, p_itens jsonb
+    p_forma text, p_origem text, p_itens jsonb, p_distancia_km numeric default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
     v_cfg config_restaurante%rowtype; v_it jsonb; v_prod produtos%rowtype; v_qtd int;
     v_lista jsonb := '[]'; v_sub numeric(10,2) := 0; v_taxa numeric(10,2) := 0;
-    v_origem text; v_id uuid; v_num int;
+    v_origem text; v_id uuid; v_num int; v_km numeric(6,2);
+    v_dig text; v_pend int; v_hora int;
 begin
     if p_tipo not in ('Mesa','Delivery') then raise exception 'Tipo de pedido inválido.'; end if;
     if p_forma not in ('Pix','Cartão','Dinheiro') then raise exception 'Forma de pagamento inválida.'; end if;
@@ -131,6 +156,34 @@ begin
 
     select * into v_cfg from config_restaurante where id = 1;
 
+    -- Anti-spam (só para pedidos do cardápio público; a equipe no balcão não tem limite)
+    if v_origem = 'Cardápio' then
+        v_dig := regexp_replace(coalesce(p_tel,''), '\D', '', 'g');
+        if p_tipo = 'Delivery' and (length(v_dig) > 13 or v_dig ~ '^(\d)\1*$') then
+            raise exception 'Informe um WhatsApp válido.'; end if;
+        -- um pedido por vez de cada telefone ou mesa (evita duplo clique e briga de pedidos)
+        perform pg_advisory_xact_lock(hashtext(case when p_tipo = 'Mesa' then 'mesa:' || p_mesa_id else 'tel:' || v_dig end));
+        if p_tipo = 'Delivery' then
+            select count(*) filter (where status = 'Pendente'),
+                   count(*) filter (where criado_em > now() - interval '1 hour')
+              into v_pend, v_hora
+              from pedidos
+             where origem = 'Cardápio' and regexp_replace(cliente_tel, '\D', '', 'g') = v_dig;
+            if v_pend >= 2 then
+                raise exception 'Você já tem pedidos aguardando o restaurante. Espere a confirmação ou cancele um em "Meu pedido".'; end if;
+            if v_hora >= 8 then
+                raise exception 'Muitos pedidos em pouco tempo. Tente de novo mais tarde ou chame o restaurante.'; end if;
+        else
+            select count(*) into v_pend from pedidos
+             where origem = 'Cardápio' and mesa_id = p_mesa_id and status = 'Pendente';
+            if v_pend >= 3 then
+                raise exception 'Esta mesa já tem pedidos aguardando. Chame o atendente.'; end if;
+        end if;
+        -- trava geral: restaurante já tem pedido demais esperando = algo estranho
+        if (select count(*) from pedidos where origem = 'Cardápio' and status = 'Pendente') >= 40 then
+            raise exception 'O restaurante está com muitos pedidos aguardando. Tente de novo em instantes.'; end if;
+    end if;
+
     if p_tipo = 'Mesa' then
         if not exists (select 1 from mesas where id = p_mesa_id) then raise exception 'Mesa não encontrada.'; end if;
     else
@@ -138,6 +191,14 @@ begin
         if v_origem = 'Cardápio' and length(regexp_replace(coalesce(p_tel,''), '\D', '', 'g')) < 10 then
             raise exception 'Informe um WhatsApp com DDD.'; end if;
         v_taxa := v_cfg.taxa;
+        -- frete por distância: o navegador manda os km, o preço sai da regra do banco
+        if v_cfg.frete_modo = 'distancia' and p_distancia_km is not null then
+            if p_distancia_km < 0 or p_distancia_km > 500 then raise exception 'Distância inválida.'; end if;
+            if p_distancia_km > v_cfg.frete_raio_max then
+                raise exception 'Endereço fora da área de entrega (máximo % km).', v_cfg.frete_raio_max; end if;
+            v_km := round(p_distancia_km, 1);
+            v_taxa := v_cfg.taxa + greatest(0, ceil(v_km - v_cfg.frete_km_incluso)) * v_cfg.frete_por_km;
+        end if;
     end if;
 
     for v_it in select * from jsonb_array_elements(p_itens) loop
@@ -150,9 +211,9 @@ begin
         v_sub := v_sub + v_prod.preco * v_qtd;
     end loop;
 
-    insert into pedidos (tipo, mesa_id, cliente_nome, cliente_tel, endereco, forma_pagamento, taxa_entrega, itens, total, origem)
+    insert into pedidos (tipo, mesa_id, cliente_nome, cliente_tel, endereco, forma_pagamento, taxa_entrega, distancia_km, itens, total, origem)
     values (p_tipo, case when p_tipo = 'Mesa' then p_mesa_id end, btrim(coalesce(p_nome,'')), btrim(coalesce(p_tel,'')),
-            case when p_tipo = 'Delivery' then btrim(p_endereco) end, p_forma, v_taxa, v_lista, v_sub + v_taxa, v_origem)
+            case when p_tipo = 'Delivery' then btrim(p_endereco) end, p_forma, v_taxa, v_km, v_lista, v_sub + v_taxa, v_origem)
     returning id, numero into v_id, v_num;
 
     if p_tipo = 'Mesa' then
@@ -167,14 +228,31 @@ language sql stable security definer set search_path = public as $$
     select jsonb_build_object(
         'numero', p.numero, 'tipo', p.tipo, 'status', p.status, 'mesa_numero', m.numero,
         'endereco', p.endereco, 'forma', p.forma_pagamento, 'itens', p.itens, 'taxa', p.taxa_entrega,
-        'total', p.total, 'criado', p.criado_em, 'entregador', e.nome,
-        'restaurante', jsonb_build_object('nome', c.nome, 'whats', c.whats, 'preparo', c.preparo, 'cor', c.cor))
+        'total', p.total, 'criado', p.criado_em, 'entregador', e.nome, 'pix_pago', p.pix_pago_em is not null,
+        'restaurante', jsonb_build_object('nome', c.nome, 'whats', c.whats, 'preparo', c.preparo, 'cor', c.cor,
+            'pix', case when c.pix_chave <> '' then jsonb_build_object('chave', c.pix_chave, 'nome', c.pix_nome, 'cidade', c.pix_cidade) end))
     from pedidos p
     left join mesas m on m.id = p.mesa_id
     left join entregadores e on e.id = p.entregador_id
     cross join config_restaurante c
     where p.id = p_id
 $$;
+
+-- Cliente cancela o próprio pedido (pelo código do pedido), mas só enquanto o restaurante ainda não aceitou.
+create function cancelar_pedido_cliente(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_status text;
+begin
+    select status into v_status from pedidos where id = p_id for update;
+    if not found then raise exception 'Pedido não encontrado.'; end if;
+    if v_status = 'Cancelado' then return jsonb_build_object('status', v_status); end if;
+    if v_status <> 'Pendente' then
+        raise exception 'O restaurante já aceitou este pedido e ele não pode mais ser cancelado por aqui. Fale com o restaurante.'; end if;
+    update pedidos set status = 'Cancelado' where id = p_id;
+    return jsonb_build_object('status', 'Cancelado');
+end $$;
+revoke all on function cancelar_pedido_cliente(uuid) from public;
+grant execute on function cancelar_pedido_cliente(uuid) to anon, authenticated;
 
 -- Fecha a conta de uma mesa: soma os pedidos entregues, lança no caixa e libera a mesa. Só equipe.
 create function fechar_conta(p_mesa_id text, p_servico boolean, p_forma text) returns numeric
@@ -211,7 +289,7 @@ create trigger pedidos_antes_atualizar before update on pedidos
     for each row execute function pedidos_antes_atualizar();
 
 -- Quando a etapa muda, avisa a tela de acompanhamento daquele pedido (canal público "pedido:<código>").
--- O canal só leva a etapa; os dados do pedido a página busca por acompanhar_pedido().
+-- (também avisa quando a equipe confirma o Pix.) O canal só leva a etapa; os dados do pedido a página busca por acompanhar_pedido().
 create function pedidos_avisar_status() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -221,8 +299,9 @@ begin
     end;
     return null;
 end $$;
-create trigger pedidos_avisar_status after update of status on pedidos
-    for each row when (old.status is distinct from new.status) execute function pedidos_avisar_status();
+create trigger pedidos_avisar_status after update of status, pix_pago_em on pedidos
+    for each row when (old.status is distinct from new.status or old.pix_pago_em is distinct from new.pix_pago_em)
+    execute function pedidos_avisar_status();
 
 -- ---------------------------------------------------------------------
 -- RLS
@@ -262,6 +341,26 @@ grant execute on function fechar_conta to authenticated;
 -- (as regras de RLS valem: só a equipe recebe os eventos)
 -- ---------------------------------------------------------------------
 alter publication supabase_realtime add table pedidos, mesas;
+
+-- ---------------------------------------------------------------------
+-- Fotos do cardápio (Storage)
+-- ---------------------------------------------------------------------
+-- pasta pública das fotos (qualquer um vê; só a equipe envia e apaga; até 1 MB, só imagem)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('cardapio', 'cardapio', true, 1048576, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 1048576,
+    allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
+
+drop policy if exists equipe_envia_fotos   on storage.objects;
+drop policy if exists equipe_troca_fotos   on storage.objects;
+drop policy if exists equipe_apaga_fotos   on storage.objects;
+create policy equipe_envia_fotos on storage.objects for insert to authenticated
+    with check (bucket_id = 'cardapio' and public.sou_funcionario());
+create policy equipe_troca_fotos on storage.objects for update to authenticated
+    using (bucket_id = 'cardapio' and public.sou_funcionario())
+    with check (bucket_id = 'cardapio' and public.sou_funcionario());
+create policy equipe_apaga_fotos on storage.objects for delete to authenticated
+    using (bucket_id = 'cardapio' and public.sou_funcionario());
 
 -- ---------------------------------------------------------------------
 -- Dados de exemplo (apague se quiser começar do zero)

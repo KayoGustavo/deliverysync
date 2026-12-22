@@ -16,6 +16,12 @@ DS.V.Pedidos = (function(){
     else if(p.status === 'Pronto' && p.tipo === 'Mesa') acoes = `<button class="btn pri sm" data-act="avanca" data-id="${p.id}" data-to="Entregue">Marcar como servido</button>`;
     else if(p.status === 'Pronto') acoes = `<select class="in" style="min-height:34px;padding:4px 8px" data-bind="S.sel.${p.id}" aria-label="Entregador">${S.entregadores.map(e => `<option value="${e.id}" ${(S.sel[p.id] || '') === e.id ? 'selected' : ''}>Entregador: ${esc(e.nome)}</option>`).join('')}</select><button class="btn pri sm" data-act="despacha" data-id="${p.id}">Saiu para entrega</button>`;
     else if(p.status === 'Em Rota') acoes = `<button class="btn pri sm" data-act="avanca" data-id="${p.id}" data-to="Entregue">Confirmar entrega</button>`;
+    // Pix manual: entrega paga por Pix pede a confirmação da equipe (o dinheiro cai direto na conta do restaurante)
+    const pix = p.tipo === 'Delivery' && p.forma === 'Pix';
+    const pixTag = pix ? ` <span class="pix-tag ${p.pixPago ? 'pago' : 'aguarda'}">${p.pixPago ? 'Pix pago' : 'Pix a confirmar'}</span>` : '';
+    const pixBtn = pix ? (p.pixPago
+      ? `<button class="btn sm" data-act="pixDesfaz" data-id="${p.id}">Desfazer Pix pago</button>`
+      : `<button class="btn sm pixok" data-act="pixConfirma" data-id="${p.id}">Confirmar Pix recebido</button>`) : '';
     const cancela = S.cancel === p.id
       ? `<div class="row"><button class="btn dng sm" data-act="cancela" data-id="${p.id}">Confirmar cancelamento</button><button class="btn sm" data-act="naoCancela">Voltar</button></div>`
       : `<button class="btn sm" data-act="querCancelar" data-id="${p.id}">Cancelar pedido</button>`;
@@ -27,8 +33,8 @@ DS.V.Pedidos = (function(){
     else if(temTel && p.status === 'Em Rota') zap = btn(W.saidaParaEntrega(p), 'Avisar saída no WhatsApp');
     return `<article class="oc ${sc(p.status)}"><div class="oc-h"><div><b>#${p.numero} · ${titulo}</b><small>${sub}</small></div><span class="time ${cls}" title="Tempo desde o pedido">${t} min</span></div>
       <ul>${p.itens.map(i => `<li><b>${i.qtd}x</b><span>${esc(i.nome)}${i.obs ? `<em>${esc(i.obs)}</em>` : ''}</span></li>`).join('')}</ul>
-      <div class="oc-f"><span>${esc(p.forma || '')}${p.origem ? ' · ' + esc(p.origem) : ''}</span><strong>${brl(P().total(p))}</strong></div>
-      <div class="acts">${acoes}${zap}<button class="btn sm" data-act="imprimir" data-id="${p.id}">${svg('print')}Imprimir comanda</button>${cancela}</div></article>`;
+      <div class="oc-f"><span>${esc(p.forma || '')}${p.origem ? ' · ' + esc(p.origem) : ''}${pixTag}</span><strong>${brl(P().total(p))}</strong></div>
+      <div class="acts">${acoes}${pixBtn}${zap}<button class="btn sm" data-act="imprimir" data-id="${p.id}">${svg('print')}Imprimir comanda</button>${cancela}</div></article>`;
   }
 
   function pagina(){

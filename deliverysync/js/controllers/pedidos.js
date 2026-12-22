@@ -18,6 +18,8 @@
     setTimeout(() => { w.focus(); w.print(); }, 200);
     setTimeout(() => f.remove(), 120000);
   };
+  A.pixConfirma = async el => { await P.confirmarPix(el.dataset.id, true); R.conteudo(); L.aviso('Pix confirmado'); };
+  A.pixDesfaz = async el => { await P.confirmarPix(el.dataset.id, false); R.conteudo(); L.aviso('Pix marcado como não pago'); };
   A.querCancelar = el => { DS.S.cancel = el.dataset.id; R.conteudo(); };
   A.naoCancela = () => { DS.S.cancel = null; R.conteudo(); };
   A.cancela = async el => { await P.cancelar(el.dataset.id); DS.S.cancel = null; R.tudo(); L.aviso('Pedido cancelado'); };

@@ -63,7 +63,7 @@ DS.V.Comanda = (function(){
       ${linha('Subtotal', brl(sub))}
       ${ent ? linha('Taxa de entrega', taxa > 0 ? brl(taxa) : 'Grátis') : ''}
       <div class="ln tot"><span>TOTAL</span><span>${brl(sub + taxa)}</span></div>
-      <div class="ln big" style="margin-top:6px"><span>Pagamento</span><span>${esc(p.forma || '')}${p.pago ? ' · PAGO' : ''}</span></div>
+      <div class="ln big" style="margin-top:6px"><span>Pagamento</span><span>${esc(p.forma || '')}${p.pago || p.pixPago ? ' · PAGO' : ''}</span></div>
       <div class="rod">${p.origem === 'Balcão' ? 'Pedido de balcão' : 'Pedido pelo cardápio'}</div>
     </body></html>`;
   }

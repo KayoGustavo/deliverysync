@@ -22,6 +22,27 @@ DS.V.Acompanhar = (function(){
     return `<div class="cc"><p class="hint">O restaurante já aceitou o pedido. Para alterar ou cancelar agora, fale com ele pelo WhatsApp.</p>${a.erroCancel ? `<p class="err" role="alert">${esc(a.erroCancel)}</p>` : ''}</div>`;
   }
 
+  // Pix manual: QR Code e "copia e cola" para pagar a entrega; a equipe confirma quando o dinheiro cai
+  function pagarPix(d){
+    const px = d.restaurante.pix;
+    if(d.tipo !== 'Delivery' || d.forma !== 'Pix' || !px || d.status === 'Cancelado') return '';
+    if(d.pix_pago) return `<section class="card pad pix-ok" style="margin-top:14px" role="status"><div class="sec-h" style="margin-bottom:2px"><h2>Pix confirmado</h2></div>
+      <p class="hint">O restaurante recebeu o seu pagamento. Obrigado!</p></section>`;
+    let code;
+    try{ code = DS.M.Pix.payload({chave:px.chave, nome:px.nome, cidade:px.cidade, valor:Number(d.total)}); }
+    catch(e){ return ''; }
+    const whats = DS.M.Whats.numero(d.restaurante.whats).length >= 12
+      ? `<a class="btn wa blk" style="margin-top:10px;min-height:44px;font-size:15px" target="_blank" rel="noopener" href="${esc(DS.M.Whats.comprovantePix(d.numero, d.total, d.restaurante.whats))}">${svg('wa')}Enviar comprovante no WhatsApp</a>` : '';
+    return `<section class="card pad pix-card" style="margin-top:14px"><div class="sec-h" style="margin-bottom:2px"><h2>Pagar com Pix</h2><span class="pix-valor">${brl(d.total)}</span></div>
+      <p class="hint">Aguardando o pagamento. O restaurante confirma assim que o Pix chegar.</p>
+      ${DS.M.Pix.qrSvg(code)}
+      <p class="hint" style="text-align:center;margin:-4px 0 12px">Para: <b>${esc(px.nome)}</b></p>
+      <input class="in pix-code" readonly value="${esc(code)}" onfocus="this.select()" aria-label="Pix copia e cola">
+      <button class="btn pri blk" style="margin-top:10px" data-act="pixCopiar" data-code="${esc(code)}">Copiar Pix copia e cola</button>
+      <ol class="pix-steps"><li>Abra o app do seu banco e escolha <b>Pix</b>.</li><li>Leia o QR Code ou use <b>Pix Copia e Cola</b>.</li><li>Confira o valor e o nome do recebedor, e pague.</li></ol>
+      ${whats}</section>`;
+  }
+
   function pagina(){
     const a = DS.S.acomp, d = a.dados;
     if(a.carregando && !d) return `<p class="empty">Carregando o seu pedido…</p>`;
@@ -52,6 +73,7 @@ DS.V.Acompanhar = (function(){
         ${linha}
         ${cancelavel(d, a)}
       </section>
+      ${pagarPix(d)}
       <section class="card pad" style="margin-top:14px"><div class="sec-h"><h2>Resumo</h2></div>
         ${d.itens.map(i => `<div class="ln"><span>${i.qtd}x ${esc(i.nome)}${i.obs ? `<br><small class="hint">${esc(i.obs)}</small>` : ''}</span><span>${brl(i.qtd * i.preco)}</span></div>`).join('')}
         ${Number(d.taxa) > 0 ? `<div class="ln"><span>Taxa de entrega</span><span>${brl(d.taxa)}</span></div>` : ''}

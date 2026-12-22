@@ -73,6 +73,30 @@ DS.V.Cadastro = (function(){
       </div>`;
   }
 
+  // Pix manual: cadastro da chave. O estado do formulário fica em DS.S.pixf (só vale até salvar).
+  function pixForm(){
+    const S = DS.S, P = DS.M.Pix, px = S.rest.pix, ativo = P.ativo();
+    if(!S.pixf) S.pixf = {tipo:P.tipoDe(px.chave), chave:P.mostra(px.chave), nome:px.nome || P.limpa(S.rest.nome, 25), cidade:px.cidade || P.limpa(S.rest.end.cidade, 15), erro:'', teste:false};
+    const f = S.pixf, dica = {cpf:'000.000.000-00', cnpj:'00.000.000/0000-00', cel:'(00) 90000-0000', email:'voce@exemplo.com', evp:'Cole a chave aleatória inteira'}[f.tipo];
+    let teste = '';
+    if(f.teste && ativo){
+      try{ const code = P.doRest(px, 1); teste = `<div class="pix-box" style="margin-top:12px"><p class="hint">QR Code de teste de <b>R$ 1,00</b>. Leia com o app do seu banco e confira o nome do recebedor. Se pagar, o dinheiro vai para a sua própria conta.</p>${P.qrSvg(code)}
+        <input class="in pix-code" readonly value="${esc(code)}" onfocus="this.select()" aria-label="Pix copia e cola de teste"></div>`; }catch(e){}
+    }
+    return `<section class="card pad"><div class="sec-h"><h2>Pix</h2></div>
+      ${ativo ? `<p class="pix-st">Pix ativo: <b>${esc(P.mostra(px.chave))}</b><br><small class="hint">${esc(px.nome)} · ${esc(px.cidade)}</small></p>`
+        : '<p class="hint" style="margin-bottom:12px">Sem chave cadastrada, o cliente que escolhe Pix paga na entrega. Com a chave, ele recebe o QR Code logo após enviar o pedido e você confirma o pagamento no painel.</p>'}
+      <div class="two2" style="grid-template-columns:1fr 1.6fr"><label class="fld"><span>Tipo da chave</span><select class="in" data-bind="S.pixf.tipo" data-chg="pixTipo">${P.TIPOS.map(t => `<option value="${t[0]}" ${f.tipo === t[0] ? 'selected' : ''}>${t[1]}</option>`).join('')}</select></label>
+        <label class="fld"><span>Chave Pix</span><input class="in" id="pix-chave" data-bind="S.pixf.chave" value="${esc(f.chave)}" placeholder="${dica}" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
+      <div class="two2"><label class="fld"><span>Nome do recebedor <em>(até 25)</em></span><input class="in" data-bind="S.pixf.nome" value="${esc(f.nome)}" maxlength="25" autocomplete="off"></label>
+        <label class="fld"><span>Cidade <em>(até 15)</em></span><input class="in" data-bind="S.pixf.cidade" value="${esc(f.cidade)}" maxlength="15" autocomplete="off"></label></div>
+      <p class="hint" style="margin:-4px 0 12px">O nome e a cidade aparecem no app do banco de quem vai pagar. Acentos e símbolos são tirados automaticamente.</p>
+      ${f.erro ? `<p class="err" role="alert">${esc(f.erro)}</p>` : ''}
+      <div class="acts"><button class="btn pri" data-act="pixSalva">Salvar Pix</button>
+        ${ativo ? `<button class="btn" data-act="pixTeste">${f.teste ? 'Esconder QR de teste' : 'Ver QR de teste'}</button><button class="btn dng" data-act="pixRemove">Remover Pix</button>` : ''}</div>
+      ${teste}</section>`;
+  }
+
   function ajustes(){
     const S = DS.S, r = S.rest, e = r.end, F = DS.M.Frete;
     // situação do local no mapa: salvo, desatualizado (o endereço mudou) ou ainda não definido
@@ -96,6 +120,7 @@ DS.V.Cadastro = (function(){
         <p class="hint" style="margin:-4px 0 14px">O número padrão é fictício. Troque pelo do seu restaurante: é para ele que o cliente pode avisar do pedido e pedir ajuda.</p>
         <div class="two2"><label class="fld"><span>Taxa de entrega (R$)</span><input class="in" type="number" step="0.5" min="0" data-bind="S.rest.taxa" data-num="1" value="${r.taxa}"></label>
         <label class="fld"><span>Preparo médio (min)</span><input class="in" type="number" step="5" min="0" data-bind="S.rest.preparo" data-num="1" value="${r.preparo}"></label></div></section>
+      ${pixForm()}
       <section class="card pad"><div class="sec-h"><h2>Frete</h2></div>
         <label class="fld"><span>Como cobrar a entrega</span><select class="in" data-bind="S.rest.freteModo">
           <option value="fixo" ${r.freteModo === 'fixo' ? 'selected' : ''}>Taxa fixa (a taxa de entrega acima)</option>

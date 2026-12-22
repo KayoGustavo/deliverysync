@@ -38,6 +38,12 @@ DS.M.Pedido = (function(){
   const despachar = (id, entregadorId) => mudaStatus(id, {status:'Em Rota', entregador_id:entregadorId || (DS.S.entregadores[0] || {}).id || null});
   const cancelar = id => mudaStatus(id, {status:'Cancelado'});
 
+  // Pix manual: a equipe confirma (ou desfaz) que o dinheiro caiu na conta
+  async function confirmarPix(id, pago){
+    ok(await db().from('pedidos').update({pix_pago_em:pago ? new Date().toISOString() : null}).eq('id', id));
+    const p = porId(id); if(p) p.pixPago = pago;
+  }
+
   // página pública do cliente: dados do pedido pelo código (sem login, sem telefone)
   async function acompanhar(id){
     const r = ok(await db().rpc('acompanhar_pedido', {p_id:id}));
@@ -71,5 +77,5 @@ DS.M.Pedido = (function(){
     };
   }
 
-  return { porId, total, totalItens, minutos, criar, avancar, despachar, cancelar, acompanhar, cancelarCliente, lembrar, ultimo, daMesa, totalDaMesa, doStatus, concluidos, novos, indicadores };
+  return { porId, total, totalItens, minutos, criar, avancar, despachar, cancelar, confirmarPix, acompanhar, cancelarCliente, lembrar, ultimo, daMesa, totalDaMesa, doStatus, concluidos, novos, indicadores };
 })();
