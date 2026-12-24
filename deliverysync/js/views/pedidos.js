@@ -18,6 +18,9 @@ DS.V.Pedidos = (function(){
     else if(p.status === 'Em Rota') acoes = `<button class="btn pri sm" data-act="avanca" data-id="${p.id}" data-to="Entregue">Confirmar entrega</button>`;
     // Pix manual: entrega paga por Pix pede a confirmação da equipe (o dinheiro cai direto na conta do restaurante)
     const pix = p.tipo === 'Delivery' && p.forma === 'Pix';
+    // entrega pelo frete padrão (o mapa não achou a rua e o cliente seguiu assim): o valor final é combinado com ele
+    const freteTag = p.tipo === 'Delivery' && p.origem === 'Cardápio' && DS.S.rest.freteModo === 'distancia' && p.km == null
+      ? ' <span class="pix-tag aguarda" title="O cliente usou o frete padrão. Confirme o valor final com ele.">Frete a confirmar</span>' : '';
     const pixTag = pix ? ` <span class="pix-tag ${p.pixPago ? 'pago' : 'aguarda'}">${p.pixPago ? 'Pix pago' : 'Pix a confirmar'}</span>` : '';
     const pixBtn = pix ? (p.pixPago
       ? `<button class="btn sm" data-act="pixDesfaz" data-id="${p.id}">Desfazer Pix pago</button>`
@@ -33,13 +36,21 @@ DS.V.Pedidos = (function(){
     else if(temTel && p.status === 'Em Rota') zap = btn(W.saidaParaEntrega(p), 'Avisar saída no WhatsApp');
     return `<article class="oc ${sc(p.status)}"><div class="oc-h"><div><b>#${p.numero} · ${titulo}</b><small>${sub}</small></div><span class="time ${cls}" title="Tempo desde o pedido">${t} min</span></div>
       <ul>${p.itens.map(i => `<li><b>${i.qtd}x</b><span>${esc(i.nome)}${i.obs ? `<em>${esc(i.obs)}</em>` : ''}</span></li>`).join('')}</ul>
-      <div class="oc-f"><span>${esc(p.forma || '')}${p.origem ? ' · ' + esc(p.origem) : ''}${pixTag}</span><strong>${brl(P().total(p))}</strong></div>
+      <div class="oc-f"><span>${esc(p.forma || '')}${p.origem ? ' · ' + esc(p.origem) : ''}${pixTag}${freteTag}</span><strong>${brl(P().total(p))}</strong></div>
       <div class="acts">${acoes}${pixBtn}${zap}<button class="btn sm" data-act="imprimir" data-id="${p.id}">${svg('print')}Imprimir comanda</button>${cancela}</div></article>`;
+  }
+
+  // situação da loja: aberta/fechada na hora, ou seguindo a grade de horários (Ajustes)
+  function lojaBarra(){
+    const l = DS.S.rest.loja, st = DS.M.Loja.status();
+    const b = (m, t) => `<button class="chip ${l.modo === m ? 'on' : ''}" data-act="lojaModo" data-m="${m}">${t}</button>`;
+    return `<div class="card loja-bar ${st.aberta ? 'on' : 'off'}"><div><b><i></i>${st.texto}</b><small>${esc(st.detalhe)}</small></div>
+      <div class="chips" role="group" aria-label="Situação da loja">${b('aberta', 'Aberta')}${b('fechada', 'Fechada')}${b('horario', 'Seguir horário')}</div></div>`;
   }
 
   function pagina(){
     const S = DS.S, k = P().indicadores();
-    return `<div class="kpis">
+    return lojaBarra() + `<div class="kpis">
       <div class="card kpi"><small>Faturamento do dia</small><b>${brl(k.faturamento)}</b></div>
       <div class="card kpi"><small>Pedidos em andamento</small><b>${k.andamento}</b></div>
       <div class="card kpi"><small>Ticket médio</small><b>${brl(k.ticket)}</b></div>

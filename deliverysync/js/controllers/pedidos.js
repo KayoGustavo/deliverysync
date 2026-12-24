@@ -18,6 +18,15 @@
     setTimeout(() => { w.focus(); w.print(); }, 200);
     setTimeout(() => f.remove(), 120000);
   };
+  // loja aberta / fechada / seguir horário (vale na hora; o banco recusa pedido do cardápio quando fechada)
+  A.lojaModo = async el => {
+    const l = DS.S.rest.loja, antes = l.modo; l.modo = el.dataset.m;
+    try{
+      await DS.M.Store.salvarLoja();
+      L.aviso(l.modo === 'aberta' ? 'Loja aberta' : l.modo === 'fechada' ? 'Loja fechada' : 'Seguindo o horário de funcionamento');
+    }catch(e){ l.modo = antes; L.aviso(e.message); }
+    R.conteudo();
+  };
   A.pixConfirma = async el => { await P.confirmarPix(el.dataset.id, true); R.conteudo(); L.aviso('Pix confirmado'); };
   A.pixDesfaz = async el => { await P.confirmarPix(el.dataset.id, false); R.conteudo(); L.aviso('Pix marcado como não pago'); };
   A.querCancelar = el => { DS.S.cancel = el.dataset.id; R.conteudo(); };

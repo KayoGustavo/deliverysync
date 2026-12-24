@@ -354,3 +354,17 @@ textarea.in{resize:vertical;min-height:72px}
 .pix-tag.aguarda{background:color-mix(in srgb,var(--gold) 28%,var(--surface));color:color-mix(in srgb,var(--gold) 30%,var(--text))}
 .btn.pixok{border-color:var(--ok);color:var(--ok);font-weight:700}
 .btn.pixok:hover{background:color-mix(in srgb,var(--ok) 10%,var(--surface))}
+/* ---------- Loja aberta/fechada e horário ---------- */
+.loja-bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 16px;margin-bottom:14px;border-left:6px solid var(--ok)}
+.loja-bar.off{border-left-color:var(--err)}
+.loja-bar b{display:flex;align-items:center;gap:8px;font-size:16px}
+.loja-bar b i{width:10px;height:10px;border-radius:50%;background:var(--ok)}
+.loja-bar.off b i{background:var(--err)}
+.loja-bar small{display:block;color:var(--muted);margin-top:2px}
+.loja-bar .chips{margin:0}
+.loja-aviso{display:flex;flex-direction:column;gap:2px;margin:-12px 0 22px;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--err) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--err) 35%,var(--line))}
+.hr-row{display:grid;grid-template-columns:minmax(110px,1fr) 124px auto 124px;gap:8px;align-items:center;margin-bottom:8px}
+.hr-row .in{min-width:0}
+.hr-dia{display:flex;gap:8px;align-items:center;font-weight:600}
+.hr-row.off .hr-dia{color:var(--muted);font-weight:500}
+@media (max-width:480px){.hr-row{grid-template-columns:1fr auto 1fr;gap:6px}.hr-dia{grid-column:1/-1}.hr-row.off .hint{grid-column:1/-1!important}}

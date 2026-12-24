@@ -49,10 +49,25 @@
   A.buscaCep = () => buscaCep(true);
   DS.C.mudancas.cep = el => { Cart.form.cep = DS.M.Cep.fmt(el.value); el.value = Cart.form.cep; return buscaCep(false); };
 
+  // o aviso de loja aberta/fechada acompanha o relógio, sem o cliente precisar recarregar a página
+  let lojaAntes = null;
+  async function vigiaLoja(){
+    if(DS.S.papel === 'funcionario' || R.rota() !== 'cardapio') return;
+    if(lojaAntes === null) lojaAntes = DS.M.Loja.aberta();   // o que a tela está mostrando agora
+    const a = await lojaAberta();
+    if(a !== lojaAntes){ R.conteudo(); R.gaveta(); }
+    lojaAntes = a;
+  }
+  setInterval(vigiaLoja, 60000);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) vigiaLoja(); });
+
   A.outro = () => { Cart.enviado = null; R.gaveta(); R.fecha(); };
 
   // cliente: primeiro confere tudo na tela de revisão; só o "Confirmar pedido" grava de verdade
-  A.revisar = () => {
+  // confere de novo no banco antes de seguir (a equipe pode ter aberto ou fechado a loja depois que a página abriu)
+  const lojaAberta = async () => { try{ await DS.M.Store.atualizaLoja(); }catch(e){} return DS.M.Loja.aberta(); };
+  A.revisar = async () => {
+    if(!(await lojaAberta())){ Cart.err = DS.M.Loja.mensagem(); R.gaveta(); return; }
     const erro = Cart.valida(false);
     if(erro){ Cart.err = erro; R.gaveta(); return; }
     Cart.err = ''; Cart.revisando = true; R.gaveta();
@@ -64,6 +79,7 @@
   // cliente: grava o pedido no banco e mostra o link de acompanhamento
   A.finalizar = async () => {
     if(Cart.enviando) return;
+    if(!(await lojaAberta())){ Cart.err = DS.M.Loja.mensagem(); R.gaveta(); return; }
     const erro = Cart.valida(false);
     if(erro){ Cart.err = erro; Cart.revisando = false; R.gaveta(); return; }
     if(!Cart.aceite){ Cart.err = 'Marque a caixa da Política de Privacidade para enviar o pedido.'; R.gaveta(); return; }

@@ -97,6 +97,22 @@ DS.V.Cadastro = (function(){
       ${teste}</section>`;
   }
 
+  // Horário de funcionamento: grade da semana + o mesmo seletor aberta/fechada/seguir horário da tela de Pedidos
+  function horarioForm(){
+    const l = DS.S.rest.loja, M = DS.M.Loja, st = M.status();
+    const b = (m, t) => `<button class="chip ${l.modo === m ? 'on' : ''}" data-act="lojaModo" data-m="${m}">${t}</button>`;
+    const lin = M.DIAS.map((nome, d) => { const h = l.horarios[d];
+      return `<div class="hr-row ${h ? '' : 'off'}"><label class="hr-dia"><input type="checkbox" data-chg="diaAberto" data-d="${d}" ${h ? 'checked' : ''}><span>${nome}</span></label>
+        ${h ? `<input class="in" type="time" data-chg="hora" data-d="${d}" data-k="ab" value="${h.ab}" aria-label="${nome}: abre às"><span>às</span><input class="in" type="time" data-chg="hora" data-d="${d}" data-k="fe" value="${h.fe}" aria-label="${nome}: fecha às">` : '<em class="hint" style="grid-column:2/5">Fechado</em>'}</div>`; }).join('');
+    return `<section class="card pad"><div class="sec-h"><h2>Horário de funcionamento</h2></div>
+      <p class="hint" style="margin-bottom:10px">Agora: <b>${esc(st.texto)}</b>, ${esc(st.detalhe)}. Fora do horário o cliente vê o cardápio, mas não consegue enviar pedido.</p>
+      <div class="chips" role="group" aria-label="Situação da loja">${b('aberta', 'Aberta')}${b('fechada', 'Fechada')}${b('horario', 'Seguir horário')}</div>
+      <p class="hint" style="margin:-6px 0 12px"><b>Aberta</b> e <b>Fechada</b> valem na hora e ignoram a grade. Em <b>Seguir horário</b> a loja abre e fecha sozinha por ela.</p>
+      ${lin}
+      <div class="acts" style="margin-top:12px"><button class="btn sm" data-act="horarioTodos">Copiar a segunda para todos os dias</button></div>
+      <p class="hint" style="margin-top:10px">Para fechar depois da meia-noite, use um fechamento menor que a abertura (ex.: 18:00 às 02:00). Horário de Brasília.</p></section>`;
+  }
+
   function ajustes(){
     const S = DS.S, r = S.rest, e = r.end, F = DS.M.Frete;
     // situação do local no mapa: salvo, desatualizado (o endereço mudou) ou ainda não definido
@@ -120,6 +136,7 @@ DS.V.Cadastro = (function(){
         <p class="hint" style="margin:-4px 0 14px">O número padrão é fictício. Troque pelo do seu restaurante: é para ele que o cliente pode avisar do pedido e pedir ajuda.</p>
         <div class="two2"><label class="fld"><span>Taxa de entrega (R$)</span><input class="in" type="number" step="0.5" min="0" data-bind="S.rest.taxa" data-num="1" value="${r.taxa}"></label>
         <label class="fld"><span>Preparo médio (min)</span><input class="in" type="number" step="5" min="0" data-bind="S.rest.preparo" data-num="1" value="${r.preparo}"></label></div></section>
+      ${horarioForm()}
       ${pixForm()}
       <section class="card pad"><div class="sec-h"><h2>Frete</h2></div>
         <label class="fld"><span>Como cobrar a entrega</span><select class="in" data-bind="S.rest.freteModo">

@@ -17,7 +17,7 @@ DS.M.Store = (function(){
   });
   const endVazio = () => ({cep:'', rua:'', num:'', comp:'', bairro:'', cidade:'', uf:'', loc:'', rotulo:''});
   const vazio = () => ({
-    rest:{nome:'Restaurante', cor:'#FF6B00', taxa:0, preparo:30, banner:'', logo:'', whats:'', freteModo:'fixo', kmIncluso:2, porKm:1.5, raioMax:10, lat:null, lon:null, end:endVazio(), pix:{chave:'', nome:'', cidade:''}},
+    rest:{nome:'Restaurante', cor:'#FF6B00', taxa:0, preparo:30, banner:'', logo:'', whats:'', freteModo:'fixo', kmIncluso:2, porKm:1.5, raioMax:10, lat:null, lon:null, end:endVazio(), pix:{chave:'', nome:'', cidade:''}, loja:{modo:'aberta', horarios:DS.M.Loja.padrao(), fuso:'America/Sao_Paulo'}},
     categorias:[], produtos:[], mesas:[], entregadores:[], pedidos:[], caixa:[]
   });
 
@@ -26,7 +26,8 @@ DS.M.Store = (function(){
   const deConfig = r => ({nome:r.nome, cor:r.cor, taxa:Number(r.taxa), preparo:Number(r.preparo), banner:r.banner || '', logo:r.logo || '', whats:r.whats || '',
     freteModo:r.frete_modo || 'fixo', kmIncluso:num(r.frete_km_incluso, 2), porKm:num(r.frete_por_km, 1.5), raioMax:num(r.frete_raio_max, 10),
     lat:num(r.lat, null), lon:num(r.lon, null), end:Object.assign(endVazio(), r.endereco || {}),
-    pix:{chave:r.pix_chave || '', nome:r.pix_nome || '', cidade:r.pix_cidade || ''}});
+    pix:{chave:r.pix_chave || '', nome:r.pix_nome || '', cidade:r.pix_cidade || ''},
+    loja:{modo:r.loja_modo || 'aberta', horarios:Array.isArray(r.horarios) && r.horarios.length === 7 ? r.horarios : DS.M.Loja.padrao(), fuso:r.fuso || 'America/Sao_Paulo'}});
   const deProduto = r => ({id:r.id, cat:r.categoria_id, nome:r.nome, desc:r.descricao || '', preco:Number(r.preco), disp:r.disponivel, img:r.imagem || '', ord:Number(r.ordem) || 0});
   const deMesa = r => ({id:r.id, numero:r.numero, status:r.status, desde:r.aberta_em ? Date.parse(r.aberta_em) : null});
   const dePedido = r => ({
@@ -126,6 +127,16 @@ DS.M.Store = (function(){
       frete_modo:r.freteModo, frete_km_incluso:r.kmIncluso, frete_por_km:r.porKm, frete_raio_max:Math.max(0.1, r.raioMax), lat:r.lat, lon:r.lon, endereco:r.end
     }).eq('id', 1));
   }
+  // Loja aberta/fechada e horário: grava na hora (são poucos cliques, e o efeito precisa ser imediato)
+  async function salvarLoja(){
+    const l = DS.S.rest.loja;
+    ok(await db().from('config_restaurante').update({loja_modo:l.modo, horarios:l.horarios}).eq('id', 1));
+  }
+  // o cliente com a página aberta precisa saber se a loja abriu/fechou (a equipe pode mudar na hora)
+  async function atualizaLoja(){
+    const r = ok(await db().from('config_restaurante').select('loja_modo,horarios,fuso').eq('id', 1).maybeSingle()).data;
+    if(r) DS.S.rest.loja = {modo:r.loja_modo || 'aberta', horarios:Array.isArray(r.horarios) && r.horarios.length === 7 ? r.horarios : DS.M.Loja.padrao(), fuso:r.fuso || 'America/Sao_Paulo'};
+  }
   // Pix manual: chave e dados do recebedor. Fica fora do salvarConfig para só gravar o que foi conferido.
   async function salvarPix(pix){
     ok(await db().from('config_restaurante').update({pix_chave:pix.chave, pix_nome:pix.nome, pix_cidade:pix.cidade}).eq('id', 1));
@@ -210,5 +221,5 @@ DS.M.Store = (function(){
     DS.S.entregadores = DS.S.entregadores.filter(e => e.id !== id);
   }
 
-  return { MIN, hooks, iniciar, entrar, sair, carregarEquipe, salvarConfig, salvarPix, salvarConfigAgendado, salvarProduto, criarProduto, atualizarProduto, excluirProduto, criarCategoria, renomearCategoria, excluirCategoria, mover, enviarImagem, apagarImagem, adicionarEntregador, removerEntregador };
+  return { MIN, hooks, iniciar, entrar, sair, carregarEquipe, salvarConfig, salvarLoja, atualizaLoja, salvarPix, salvarConfigAgendado, salvarProduto, criarProduto, atualizarProduto, excluirProduto, criarCategoria, renomearCategoria, excluirCategoria, mover, enviarImagem, apagarImagem, adicionarEntregador, removerEntregador };
 })();

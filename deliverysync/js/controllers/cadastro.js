@@ -146,6 +146,16 @@
     f.loc = F.norm(DS.M.Cep.compor(f)); f.rotulo = g.label;
     await St.salvarConfig(); R.conteudo(); L.aviso('Local salvo: ' + g.label);
   };
+  // ---- Horário de funcionamento (Ajustes) ----
+  async function gravaLoja(){ try{ await St.salvarLoja(); }catch(e){ L.aviso(msg(e)); } R.conteudo(); }
+  G.diaAberto = el => { DS.S.rest.loja.horarios[+el.dataset.d] = el.checked ? {ab:'11:00', fe:'23:00'} : null; return gravaLoja(); };
+  G.hora = el => {
+    const h = DS.S.rest.loja.horarios[+el.dataset.d], novo = {ab:h.ab, fe:h.fe}; novo[el.dataset.k] = el.value;
+    if(!DS.M.Loja.valido(novo)){ L.aviso(el.value && novo.ab === novo.fe ? 'Abertura e fechamento não podem ser iguais.' : 'Horário inválido.'); R.conteudo(); return; }
+    h[el.dataset.k] = el.value; return gravaLoja();
+  };
+  A.horarioTodos = () => { const l = DS.S.rest.loja, h = l.horarios[1]; l.horarios = l.horarios.map(() => h ? {ab:h.ab, fe:h.fe} : null); return gravaLoja(); };
+
   // ---- Pix manual (Ajustes) ----
   G.pixTipo = el => { const f = DS.S.pixf; f.tipo = el.value; f.erro = ''; R.conteudo(); const c = document.getElementById('pix-chave'); if(c) c.focus(); };
   A.pixSalva = async () => {

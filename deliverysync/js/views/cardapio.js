@@ -79,9 +79,10 @@ DS.V.Cardapio = (function(){
   }
 
   function pagina(){
-    const S = DS.S, r = S.rest;
+    const S = DS.S, r = S.rest, lj = DS.M.Loja.status(), fechado = !lj.aberta && S.papel !== 'funcionario';
     return `<section class="card hero"><div><h2>${esc(r.nome)}</h2><p>${esc(r.banner)}</p></div>
         <div class="facts"><div class="fact">Preparo médio<b>${r.preparo} min</b></div><div class="fact">Entrega<b>${DS.M.Frete.ativo() ? (r.taxa > 0 ? 'a partir de ' + brl(r.taxa) : 'por distância') : (r.taxa > 0 ? brl(r.taxa) : 'Grátis')}</b></div></div></section>
+      ${fechado ? `<div class="loja-aviso" role="status"><b>Estamos fechados no momento</b><span>${esc(DS.M.Loja.mensagem(lj).replace('Estamos fechados no momento.', '').trim() || 'Você pode olhar o cardápio, mas ainda não dá para enviar pedido.')}</span></div>` : ''}
       <div id="lista">${S.categorias.map(c => {
         const ps = S.produtos.filter(p => p.cat === c.id);
         return ps.length ? `<section class="cat" id="cat-${c.id}"><div class="sec-h"><h2>${esc(c.nome)}</h2><span>${ps.length} ${ps.length === 1 ? 'item' : 'itens'}</span></div><div class="grid">${ps.map(produto).join('')}</div></section>` : '';
@@ -89,7 +90,7 @@ DS.V.Cardapio = (function(){
   }
 
   function gaveta(){
-    const S = DS.S, C = DS.M.Carrinho, staff = S.papel === 'funcionario', f = C.form, ent = C.modo === 'Entrega';
+    const S = DS.S, C = DS.M.Carrinho, staff = S.papel === 'funcionario', f = C.form, ent = C.modo === 'Entrega', fechada = !staff && !DS.M.Loja.aberta();
     const cab = t => `<div class="dh"><h2>${t}</h2><button class="ib" data-act="fecha" aria-label="Fechar">${svg('close')}</button></div>`;
     const h = cab(staff ? 'Novo pedido' : C.enviado ? 'Pedido enviado' : 'Seu carrinho');
 
@@ -125,11 +126,11 @@ DS.V.Cardapio = (function(){
         <div class="pay">${['Pix', 'Cartão', 'Dinheiro'].map(x => `<button class="${f.forma === x ? 'on' : ''}" data-act="forma" data-f="${x}">${x}</button>`).join('')}</div>
         ${staff ? '' : ent && f.forma === 'Pix' && DS.M.Pix.ativo() ? '<p class="hint">Depois de enviar o pedido, você recebe o QR Code do Pix para pagar.</p>' : '<p class="hint">O pagamento é feito na entrega ou na mesa.</p>'}</div>
     </div>
-    <div class="df">${C.err ? `<p class="err" role="alert">${esc(C.err)}</p>` : ''}
+    <div class="df">${C.err ? `<p class="err" role="alert">${esc(C.err)}</p>` : fechada ? `<p class="err" role="alert">${esc(DS.M.Loja.mensagem())}</p>` : ''}
       <div class="tot"><span>Subtotal</span><span>${brl(C.subtotal())}</span></div>
       ${ent ? `<div class="tot"><span>Taxa de entrega</span><span>${DS.M.Frete.ativo() && !C.freteOk() ? 'a partir de ' : ''}${brl(C.taxa())}</span></div>` : ''}
       <div class="tot g"><span>Total</span><span>${brl(C.total())}</span></div>
-      <button class="btn ${staff ? 'pri' : 'pri'} blk" id="btnFinalizar" data-act="${staff ? 'registrar' : 'revisar'}" style="min-height:50px;font-size:16px" ${C.enviando ? 'disabled' : ''}>${C.enviando ? 'Enviando…' : staff ? 'Registrar pedido' : 'Revisar pedido'}</button>
+      <button class="btn ${staff ? 'pri' : 'pri'} blk" id="btnFinalizar" data-act="${staff ? 'registrar' : 'revisar'}" style="min-height:50px;font-size:16px" ${C.enviando || fechada ? 'disabled' : ''}>${C.enviando ? 'Enviando…' : fechada ? 'Loja fechada' : staff ? 'Registrar pedido' : 'Revisar pedido'}</button>
       ${staff ? '' : '<p class="note">Você confere tudo antes de enviar.</p>'}
     </div>`;
   }
