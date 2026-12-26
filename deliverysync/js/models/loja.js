@@ -41,6 +41,13 @@ DS.M.Loja = (function(){
     }
     return {aberta:false, texto:'Loja fechada', detalhe:'sem horário de funcionamento cadastrado'};
   }
+  // a semana para mostrar ao cliente (segunda a domingo), com o dia de hoje marcado
+  function grade(cfg, quando){
+    cfg = cfg || DS.S.rest.loja || {};
+    const hs = Array.isArray(cfg.horarios) && cfg.horarios.length === 7 ? cfg.horarios : padrao();
+    const hoje = agoraNoFuso(cfg.fuso || 'America/Sao_Paulo', quando || new Date()).dia;
+    return [1, 2, 3, 4, 5, 6, 0].map(d => ({dia:d, nome:DIAS[d], hoje:d === hoje, aberto:valido(hs[d]), texto:valido(hs[d]) ? hs[d].ab + ' às ' + hs[d].fe : 'Fechado'}));
+  }
   const aberta = () => status().aberta;
   // frase para o cliente quando está fechado ("" se estiver aberto)
   function mensagem(st){
@@ -48,5 +55,5 @@ DS.M.Loja = (function(){
     return 'Estamos fechados no momento.' + (st.detalhe.startsWith('abre ') ? ' Abrimos ' + st.detalhe.slice(5) + '.' : '');
   }
 
-  return { DIAS, CURTOS, padrao, valido, status, aberta, mensagem };
+  return { DIAS, CURTOS, padrao, valido, status, grade, aberta, mensagem };
 })();

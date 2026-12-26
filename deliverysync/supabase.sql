@@ -19,6 +19,24 @@
 -- ---------------------------------------------------------------------
 -- Tabelas
 -- ---------------------------------------------------------------------
+-- Horário de funcionamento: 7 posições (0 = domingo ... 6 = sábado). Cada uma é null (fechado)
+-- ou {"ab":"11:00","fe":"23:00"}. Se "fe" for menor que "ab", a loja fecha depois da meia-noite.
+create function horarios_ok(h jsonb) returns boolean
+language plpgsql immutable as $$
+declare i int; e jsonb;
+begin
+    if jsonb_typeof(h) <> 'array' or jsonb_array_length(h) <> 7 then return false; end if;
+    for i in 0..6 loop
+        e := h -> i;
+        if jsonb_typeof(e) = 'null' then continue; end if;
+        if jsonb_typeof(e) <> 'object' then return false; end if;
+        if coalesce(e->>'ab', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+           or coalesce(e->>'fe', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+           or e->>'ab' = e->>'fe' then return false; end if;
+    end loop;
+    return true;
+end $$;
+
 create table config_restaurante (
     id       int primary key default 1 check (id = 1),          -- sempre uma única linha
     nome     text not null default 'Seu Restaurante',
@@ -36,6 +54,10 @@ create table config_restaurante (
     lat              numeric(9,6),                                -- local do restaurante
     lon              numeric(9,6),
     endereco         jsonb,                                       -- endereço do restaurante em campos (CEP, rua, número...)
+    -- Loja aberta ou fechada: 'aberta' / 'fechada' valem na hora (manual); 'horario' segue a grade abaixo
+    loja_modo        text not null default 'aberta' check (loja_modo in ('aberta','fechada','horario')),
+    horarios         jsonb not null default '[{"ab":"11:00","fe":"23:00"},{"ab":"11:00","fe":"23:00"},{"ab":"11:00","fe":"23:00"},{"ab":"11:00","fe":"23:00"},{"ab":"11:00","fe":"23:00"},{"ab":"11:00","fe":"23:00"},{"ab":"11:00","fe":"23:00"}]' check (horarios_ok(horarios)),
+    fuso             text not null default 'America/Sao_Paulo',
     -- Pix manual: a chave e o nome/cidade do recebedor; o QR Code é gerado no navegador, sem gateway
     pix_chave        text not null default '',
     pix_nome         text not null default '',
@@ -130,6 +152,35 @@ language sql stable security definer set search_path = public as $$
     select exists (select 1 from funcionarios where user_id = auth.uid())
 $$;
 
+-- A loja está aberta? (só vale para pedidos do cardápio; a equipe no balcão não é barrada)
+-- Se algo estiver estranho na configuração, não trava a loja: responde "aberta".
+create function loja_aberta(p_quando timestamptz default now()) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare c config_restaurante%rowtype; t timestamp; d int; m int; h jsonb; a int; f int;
+begin
+    select * into c from config_restaurante where id = 1;
+    if not found or c.loja_modo = 'aberta' then return true; end if;
+    if c.loja_modo = 'fechada' then return false; end if;
+    t := p_quando at time zone c.fuso;
+    m := extract(hour from t)::int * 60 + extract(minute from t)::int;
+    d := extract(dow from t)::int;
+    h := c.horarios -> d;                                   -- o horário de hoje
+    if jsonb_typeof(h) = 'object' then
+        a := split_part(h->>'ab', ':', 1)::int * 60 + split_part(h->>'ab', ':', 2)::int;
+        f := split_part(h->>'fe', ':', 1)::int * 60 + split_part(h->>'fe', ':', 2)::int;
+        if a < f and m >= a and m < f then return true; end if;
+        if a > f and m >= a then return true; end if;       -- fecha depois da meia-noite: a parte de hoje
+    end if;
+    h := c.horarios -> ((d + 6) % 7);                       -- o horário de ontem que passou da meia-noite
+    if jsonb_typeof(h) = 'object' then
+        a := split_part(h->>'ab', ':', 1)::int * 60 + split_part(h->>'ab', ':', 2)::int;
+        f := split_part(h->>'fe', ':', 1)::int * 60 + split_part(h->>'fe', ':', 2)::int;
+        if a > f and m < f then return true; end if;
+    end if;
+    return false;
+exception when others then return true;
+end $$;
+
 -- Cria um pedido. Preço, taxa e total vêm do banco, nunca do navegador.
 -- p_itens: [{"pid":"p1","qtd":2,"obs":"sem cebola"}]   Devolve {id, numero, total}
 create function criar_pedido(
@@ -153,6 +204,8 @@ begin
     -- "Balcão" só vale para a equipe
     v_origem := case when p_origem = 'Balcão' and sou_funcionario() then 'Balcão' else 'Cardápio' end;
     if v_origem = 'Cardápio' and btrim(coalesce(p_nome,'')) = '' then raise exception 'Informe o seu nome.'; end if;
+    if v_origem = 'Cardápio' and not loja_aberta() then
+        raise exception 'Estamos fechados no momento. Tente de novo no horário de funcionamento.'; end if;
 
     select * into v_cfg from config_restaurante where id = 1;
 
@@ -332,7 +385,7 @@ create policy equipe_caixa        on caixa              for all    to authentica
 create policy equipe_se_ve        on funcionarios       for select to authenticated using (user_id = auth.uid());
 -- (pedidos e caixa não têm política para "anon": o visitante não lê nem escreve neles diretamente)
 
-revoke all on function criar_pedido, acompanhar_pedido, fechar_conta, sou_funcionario from public;
+revoke all on function loja_aberta, criar_pedido, acompanhar_pedido, fechar_conta, sou_funcionario from public;
 grant execute on function criar_pedido, acompanhar_pedido, sou_funcionario to anon, authenticated;
 grant execute on function fechar_conta to authenticated;
 

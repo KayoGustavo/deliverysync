@@ -31,6 +31,16 @@ DS.V.Layout = (function(){
     return `<div class="brand"><div class="logo">${logo}</div><div><b>${esc(S.rest.nome)}</b><small>DeliverySync</small></div></div>${nav}<div class="side-foot">${rodape}</div>`;
   }
 
+  // botão "Aberta/Fechada" no canto do cardápio; ao tocar abre os horários da semana
+  function horarios(){
+    const M = DS.M.Loja, st = M.status(), l = DS.S.rest.loja || {}, aberto = !!DS.S.horAberto;
+    const det = st.detalhe === 'aberta manualmente' ? 'recebendo pedidos' : st.detalhe === 'fechada manualmente' ? 'sem pedidos no momento' : st.detalhe;
+    const lista = l.modo === 'horario' ? `<ul class="hor-l">${M.grade().map(g => `<li class="${g.hoje ? 'hoje' : ''} ${g.aberto ? '' : 'off'}"><span>${g.nome}${g.hoje ? ' <em>hoje</em>' : ''}</span><b>${g.texto}</b></li>`).join('')}</ul>` : '';
+    const painel = aberto ? `<div class="hor-pop" role="dialog" aria-label="Horário de funcionamento">
+        <p class="hor-st ${st.aberta ? 'on' : 'off'}"><i></i><span><b>${esc(st.texto)}</b>${esc(' · ' + det)}</span></p>${lista}</div>` : '';
+    return `<div class="hor-wrap"><button class="hor-b ${st.aberta ? 'on' : 'off'}" data-act="horarios" aria-expanded="${aberto}" aria-label="Horário de funcionamento: ${esc(st.texto)}">${svg('clock')}<span>${st.aberta ? 'Aberta' : 'Fechada'}</span></button>${painel}</div>`;
+  }
+
   function barraTopo(rota, ehCardapio){
     const S = DS.S, staff = S.papel === 'funcionario', q = DS.M.Carrinho.qtd();
     const ham = `<button class="ib only-m" data-act="abreMenu" aria-label="Abrir menu">${svg('menu')}</button>`;
@@ -42,7 +52,7 @@ DS.V.Layout = (function(){
     }
     if(ehCardapio){
       meio = `<label class="search">${svg('search')}<input id="busca" type="search" placeholder="Buscar no cardápio" aria-label="Buscar no cardápio" autocomplete="off"></label><span class="top-sp"></span>`;
-      dir = tema + `<button class="ib" data-act="abreCarrinho" aria-label="Abrir carrinho">${svg('bag')}${q ? `<span class="bdg">${q}</span>` : ''}</button>`;
+      dir = (staff ? '' : horarios()) + tema + `<button class="ib" data-act="abreCarrinho" aria-label="Abrir carrinho">${svg('bag')}${q ? `<span class="bdg">${q}</span>` : ''}</button>`;
     } else {
       meio = `<h1 class="top-title">${TITULOS[rota] || ''}</h1><span class="top-sp"></span>`;
       dir = staff

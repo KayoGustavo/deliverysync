@@ -43,6 +43,9 @@
     if(ev.key === 'Enter' && (ev.target.id === 'senha' || ev.target.id === 'email')) DS.C.acoes.entrar();
   });
 
+  // trocou de aba ou está fechando a página: grava já o que ainda esperava os 700 ms
+  document.addEventListener('visibilitychange', () => { if(document.hidden && DS.S.papel === 'funcionario') DS.M.Store.salvarPendente(); });
+  window.addEventListener('pagehide', () => { if(DS.S.papel === 'funcionario') DS.M.Store.salvarPendente(); });
   window.addEventListener('hashchange', () => { R.fecha(); if(R.guarda()){ R.tudo(); window.scrollTo(0, 0); } });
 
   function emEdicao(){ const a = document.activeElement; return a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && $('#view').contains(a); }

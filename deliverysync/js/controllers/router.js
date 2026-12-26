@@ -26,9 +26,14 @@ DS.C.Router = (function(){
 
   function menu(){ $('#side').innerHTML = DS.V.Layout.menuLateral(rota()); }
   function topo(){
-    const r = rota(), busca = $('#busca') ? $('#busca').value : '';
+    const r = rota(), b0 = $('#busca'), busca = b0 ? b0.value : '';
+    const foco = !!b0 && document.activeElement === b0, ini = foco ? b0.selectionStart : 0, fim = foco ? b0.selectionEnd : 0;
     $('#topbar').innerHTML = DS.V.Layout.barraTopo(r, ehCardapio(r));
-    if(busca && $('#busca')) $('#busca').value = busca;
+    const b1 = $('#busca');
+    if(b1){
+      if(busca) b1.value = busca;
+      if(foco){ b1.focus(); try{ b1.setSelectionRange(ini, fim); }catch(e){} }   // quem está digitando não perde o lugar
+    }
   }
   function conteudo(){
     const r = rota(), V = DS.V; let h;

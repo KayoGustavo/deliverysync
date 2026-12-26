@@ -55,11 +55,17 @@
     if(DS.S.papel === 'funcionario' || R.rota() !== 'cardapio') return;
     if(lojaAntes === null) lojaAntes = DS.M.Loja.aberta();   // o que a tela está mostrando agora
     const a = await lojaAberta();
-    if(a !== lojaAntes){ R.conteudo(); R.gaveta(); }
+    if(a !== lojaAntes){ R.conteudo(); R.gaveta(); R.topo(); }
     lojaAntes = a;
   }
   setInterval(vigiaLoja, 60000);
   document.addEventListener('visibilitychange', () => { if(!document.hidden) vigiaLoja(); });
+
+  // painel de horários no topo do cardápio: abre/fecha ao tocar; fecha ao tocar fora ou com Esc
+  A.horarios = () => { DS.S.horAberto = !DS.S.horAberto; R.topo(); };
+  const fechaHorarios = () => { if(DS.S.horAberto){ DS.S.horAberto = false; R.topo(); } };
+  document.addEventListener('click', ev => { if(DS.S.horAberto && !ev.target.closest('.hor-wrap') && !ev.target.closest('[data-act="horarios"]')) fechaHorarios(); });
+  document.addEventListener('keydown', ev => { if(ev.key === 'Escape') fechaHorarios(); });
 
   A.outro = () => { Cart.enviado = null; R.gaveta(); R.fecha(); };
 

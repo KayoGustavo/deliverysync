@@ -146,6 +146,10 @@
     f.loc = F.norm(DS.M.Cep.compor(f)); f.rotulo = g.label;
     await St.salvarConfig(); R.conteudo(); L.aviso('Local salvo: ' + g.label);
   };
+  // ---- abas dos Ajustes ----
+  A.ajTab = el => { DS.S.ajTab = el.dataset.t; R.conteudo(); };
+  G.freteModo = () => R.conteudo();   // "por distância" mostra km e endereço; "fixa" esconde
+
   // ---- Horário de funcionamento (Ajustes) ----
   async function gravaLoja(){ try{ await St.salvarLoja(); }catch(e){ L.aviso(msg(e)); } R.conteudo(); }
   G.diaAberto = el => { DS.S.rest.loja.horarios[+el.dataset.d] = el.checked ? {ab:'11:00', fe:'23:00'} : null; return gravaLoja(); };

@@ -144,7 +144,13 @@ DS.M.Store = (function(){
   }
   function salvarConfigAgendado(){   // campos de texto: espera a pessoa parar de digitar
     clearTimeout(tCfg);
-    tCfg = setTimeout(() => salvarConfig().catch(e => hooks.aoErro(e.message)), 700);
+    tCfg = setTimeout(() => { tCfg = null; salvarConfig().catch(e => hooks.aoErro(e.message)); }, 700);
+  }
+  // se a pessoa sair da aba antes dos 700 ms, grava na hora o que estava pendente
+  function salvarPendente(){
+    if(!tCfg) return;
+    clearTimeout(tCfg); tCfg = null;
+    salvarConfig().catch(e => hooks.aoErro(e.message));
   }
   async function salvarProduto(id, campos){ ok(await db().from('produtos').update(campos).eq('id', id)); }
 
@@ -221,5 +227,5 @@ DS.M.Store = (function(){
     DS.S.entregadores = DS.S.entregadores.filter(e => e.id !== id);
   }
 
-  return { MIN, hooks, iniciar, entrar, sair, carregarEquipe, salvarConfig, salvarLoja, atualizaLoja, salvarPix, salvarConfigAgendado, salvarProduto, criarProduto, atualizarProduto, excluirProduto, criarCategoria, renomearCategoria, excluirCategoria, mover, enviarImagem, apagarImagem, adicionarEntregador, removerEntregador };
+  return { MIN, hooks, iniciar, entrar, sair, carregarEquipe, salvarConfig, salvarLoja, atualizaLoja, salvarPix, salvarConfigAgendado, salvarPendente, salvarProduto, criarProduto, atualizarProduto, excluirProduto, criarCategoria, renomearCategoria, excluirCategoria, mover, enviarImagem, apagarImagem, adicionarEntregador, removerEntregador };
 })();
