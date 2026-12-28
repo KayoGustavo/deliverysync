@@ -39,6 +39,7 @@ DS.V.Comanda = (function(){
     const linha = (a, b) => `<div class="ln"><span>${a}</span><span>${b}</span></div>`;
 
     const itens = p.itens.map(i => `<div class="it"><span class="q">${i.qtd}x</span><span class="n">${esc(i.nome)}</span><span class="v">${brl(i.qtd * i.preco)}</span></div>`
+      + (i.opcoes && i.opcoes.length ? `<div class="ob">+ ${esc(i.opcoes.join(', '))}</div>` : '')
       + (i.obs ? `<div class="ob">&gt;&gt; ${esc(i.obs)}</div>` : '')).join('');
 
     const quem = [

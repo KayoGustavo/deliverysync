@@ -30,8 +30,10 @@
     return m;
   };
   function desenha(foco){
-    const m = caixa(); m.innerHTML = DS.V.Cadastro.editor(); m.hidden = false;
+    const m = caixa(), b0 = m.querySelector('.mdl-b'), topo = b0 ? b0.scrollTop : 0;   // não pula para o início ao adicionar/remover opção
+    m.innerHTML = DS.V.Cadastro.editor(); m.hidden = false;
     document.body.classList.add('mdl-open');
+    const b1 = m.querySelector('.mdl-b'); if(b1) b1.scrollTop = topo;
     if(foco){ const x = document.getElementById(foco); if(x) x.focus(); }
   }
   function fecha(){
@@ -43,12 +45,12 @@
 
   A.novoItem = () => {
     if(!DS.S.categorias.length){ L.aviso('Crie uma categoria primeiro (botão Categorias)'); Ed.catAberto = true; lista(); return; }
-    Ed.f = {id:null, nome:'', desc:'', preco:'', cat:DS.S.categorias[0].id, disp:true, img:'', original:'', novaFoto:'', erro:'', salvando:false, enviando:false};
+    Ed.f = {id:null, nome:'', desc:'', preco:'', cat:DS.S.categorias[0].id, disp:true, ops:[], img:'', original:'', novaFoto:'', erro:'', salvando:false, enviando:false};
     desenha('ed-nome');
   };
   A.editaItem = el => {
     const p = prod(el.dataset.id); if(!p) return;
-    Ed.f = {id:p.id, nome:p.nome, desc:p.desc, preco:p.preco.toFixed(2).replace('.', ','), cat:p.cat || (DS.S.categorias[0] || {}).id, disp:p.disp,
+    Ed.f = {id:p.id, nome:p.nome, desc:p.desc, preco:p.preco.toFixed(2).replace('.', ','), cat:p.cat || (DS.S.categorias[0] || {}).id, disp:p.disp, ops:DS.M.Opcoes.paraEditor(p.ops),
       img:p.img, original:p.img, novaFoto:'', erro:'', salvando:false, enviando:false};
     desenha('ed-nome');
   };
@@ -74,14 +76,24 @@
     const f = Ed.f; if(!f || f.salvando || f.enviando) return;
     const preco = parsePreco(f.preco);
     f.erro = !f.nome.trim() ? 'Informe o nome do item.' : !(preco >= 0) ? 'Informe um preço válido (ex.: 24,90).' : !f.cat ? 'Escolha a categoria.' : '';
+    const op = f.erro ? null : DS.M.Opcoes.doEditor(f.ops, parsePreco);
+    if(op && op.erro) f.erro = op.erro;
     if(f.erro){ desenha(); return; }
     f.salvando = true; desenha();
-    const dados = {cat:f.cat, nome:f.nome, desc:f.desc, preco, disp:f.disp, img:f.img};
+    const dados = {cat:f.cat, nome:f.nome, desc:f.desc, preco, disp:f.disp, img:f.img, ops:op.ops};
     try{
       if(f.id) await St.atualizarProduto(f.id, dados); else await St.criarProduto(dados);
       if(I.foto(f.original) && f.original !== f.img) St.apagarImagem(f.original);   // trocou ou tirou a foto antiga
       f.salvando = false; fecha(); lista(); L.aviso(f.id ? 'Item salvo' : 'Item criado');
     }catch(e){ f.salvando = false; f.erro = msg(e); desenha(); }
+  };
+  // opções do item: grupos e opções (o que o cliente escolhe ao pedir)
+  A.opGrupoNovo = () => { const f = Ed.f; if(!f || f.ops.length >= 8) return; f.ops.push(DS.M.Opcoes.novoGrupo()); desenha('opg-' + (f.ops.length - 1)); };
+  A.opGrupoRm = el => { const f = Ed.f; if(!f) return; f.ops.splice(+el.dataset.g, 1); desenha(); };
+  A.opOpcaoNova = el => { const f = Ed.f, g = f && f.ops[+el.dataset.g]; if(!g || g.itens.length >= 20) return; g.itens.push(DS.M.Opcoes.novaOpcao()); desenha('opn-' + el.dataset.g + '-' + (g.itens.length - 1)); };
+  A.opOpcaoRm = el => {
+    const f = Ed.f, g = f && f.ops[+el.dataset.g]; if(!g) return;
+    g.itens.splice(+el.dataset.o, 1); desenha();
   };
   A.excluiItem = async () => {
     const f = Ed.f; if(!f || !f.id || f.salvando) return;

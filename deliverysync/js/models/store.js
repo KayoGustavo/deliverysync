@@ -28,7 +28,7 @@ DS.M.Store = (function(){
     lat:num(r.lat, null), lon:num(r.lon, null), end:Object.assign(endVazio(), r.endereco || {}),
     pix:{chave:r.pix_chave || '', nome:r.pix_nome || '', cidade:r.pix_cidade || ''},
     loja:{modo:r.loja_modo || 'aberta', horarios:Array.isArray(r.horarios) && r.horarios.length === 7 ? r.horarios : DS.M.Loja.padrao(), fuso:r.fuso || 'America/Sao_Paulo'}});
-  const deProduto = r => ({id:r.id, cat:r.categoria_id, nome:r.nome, desc:r.descricao || '', preco:Number(r.preco), disp:r.disponivel, img:r.imagem || '', ord:Number(r.ordem) || 0});
+  const deProduto = r => ({id:r.id, cat:r.categoria_id, nome:r.nome, desc:r.descricao || '', preco:Number(r.preco), disp:r.disponivel, img:r.imagem || '', ord:Number(r.ordem) || 0, ops:Array.isArray(r.opcoes) ? r.opcoes : []});
   const deMesa = r => ({id:r.id, numero:r.numero, status:r.status, desde:r.aberta_em ? Date.parse(r.aberta_em) : null});
   const dePedido = r => ({
     id:r.id, numero:r.numero, tipo:r.tipo, mesaId:r.mesa_id, cliente:r.cliente_nome || '', tel:r.cliente_tel || '', end:r.endereco || '',
@@ -158,7 +158,7 @@ DS.M.Store = (function(){
   const doProd = r => deProduto(r);
   const ordena = (a, b) => a.ord - b.ord || a.nome.localeCompare(b.nome);
   const noFim = lista => lista.reduce((m, x) => Math.max(m, x.ord), 0) + 1;
-  const linha = c => ({categoria_id:c.cat, nome:c.nome.trim(), descricao:c.desc.trim(), preco:c.preco, disponivel:c.disp, imagem:c.img || null});
+  const linha = c => ({categoria_id:c.cat, nome:c.nome.trim(), descricao:c.desc.trim(), preco:c.preco, disponivel:c.disp, imagem:c.img || null, opcoes:c.ops || []});
 
   async function criarProduto(c){
     const ord = noFim(DS.S.produtos.filter(p => p.cat === c.cat));
@@ -170,7 +170,7 @@ DS.M.Store = (function(){
     const campos = linha(c);
     if(c.cat !== p.cat) campos.ordem = noFim(DS.S.produtos.filter(x => x.cat === c.cat));   // mudou de categoria: vai para o fim
     ok(await db().from('produtos').update(campos).eq('id', id));
-    Object.assign(p, {cat:c.cat, nome:c.nome.trim(), desc:c.desc.trim(), preco:c.preco, disp:c.disp, img:c.img || ''});
+    Object.assign(p, {cat:c.cat, nome:c.nome.trim(), desc:c.desc.trim(), preco:c.preco, disp:c.disp, img:c.img || '', ops:c.ops || []});
     if(campos.ordem != null) p.ord = campos.ordem;
     DS.S.produtos.sort(ordena); return p;
   }

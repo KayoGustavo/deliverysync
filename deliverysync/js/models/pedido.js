@@ -20,7 +20,7 @@ DS.M.Pedido = (function(){
       p_nome:f.nome.trim(), p_tel:f.tel.trim(), p_endereco:ent ? cart.endereco() : null,
       p_forma:f.forma,
       p_origem:DS.S.papel === 'funcionario' ? 'Balcão' : 'Cardápio',
-      p_itens:cart.itens.map(i => ({pid:i.pid, qtd:i.qtd, obs:i.obs || ''})),
+      p_itens:cart.itens.map(i => ({pid:i.pid, qtd:i.qtd, obs:i.obs || '', ops:i.ops || []})),
       p_distancia_km:cart.km()
     }));
     return r.data;

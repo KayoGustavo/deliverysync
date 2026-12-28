@@ -77,6 +77,38 @@ create table categorias (
     constraint categorias_nome_ok check (char_length(btrim(nome)) between 1 and 40)
 );
 
+-- Opções do item (tamanho, borda, extras). Lista de grupos:
+--   [{"id":"g1","nome":"Tamanho","min":1,"max":1,"itens":[{"id":"o1","nome":"Grande","preco":10}]}]
+-- min/max = quantas opções o cliente precisa/pode escolher no grupo. Os ids não se repetem dentro do item.
+create or replace function opcoes_ok(p jsonb) returns boolean
+language plpgsql immutable as $$
+declare g jsonb; o jsonb; ids text[] := '{}'; n int; mn int; mx int;
+begin
+    if p is null or jsonb_typeof(p) <> 'array' or jsonb_array_length(p) > 8 then return false; end if;
+    for g in select * from jsonb_array_elements(p) loop
+        if jsonb_typeof(g) <> 'object'
+           or jsonb_typeof(g->'id') <> 'string' or jsonb_typeof(g->'nome') <> 'string' or jsonb_typeof(g->'itens') <> 'array'
+           or jsonb_typeof(g->'min') <> 'number' or jsonb_typeof(g->'max') <> 'number' then return false; end if;
+        if char_length(g->>'id') not between 1 and 20 or char_length(btrim(g->>'nome')) not between 1 and 40 then return false; end if;
+        if (g->>'id') = any(ids) then return false; end if;
+        ids := ids || (g->>'id');
+        n := jsonb_array_length(g->'itens');
+        mn := (g->>'min')::numeric; mx := (g->>'max')::numeric;
+        if (g->>'min')::numeric <> mn or (g->>'max')::numeric <> mx then return false; end if;
+        if n not between 1 and 20 or mn not between 0 and n or mx not between greatest(mn, 1) and n then return false; end if;
+        for o in select * from jsonb_array_elements(g->'itens') loop
+            if jsonb_typeof(o) <> 'object' or jsonb_typeof(o->'id') <> 'string' or jsonb_typeof(o->'nome') <> 'string'
+               or jsonb_typeof(o->'preco') <> 'number' then return false; end if;
+            if char_length(o->>'id') not between 1 and 20 or char_length(btrim(o->>'nome')) not between 1 and 60 then return false; end if;
+            if (o->>'preco')::numeric not between 0 and 9999 then return false; end if;
+            if (o->>'id') = any(ids) then return false; end if;
+            ids := ids || (o->>'id');
+        end loop;
+    end loop;
+    return true;
+exception when others then return false;
+end $$;
+
 create table produtos (
     id            text primary key default gen_random_uuid()::text,
     categoria_id  text references categorias(id) on delete set null,
@@ -86,6 +118,8 @@ create table produtos (
     disponivel    boolean not null default true,
     ordem         int not null default 0,
     imagem        text,                                       -- 'p:burger' (imagem padrão) ou https da foto enviada; vazio = automática
+    opcoes        jsonb not null default '[]',                -- grupos de opções do item (tamanho, borda, extras), veja opcoes_ok()
+    constraint produtos_opcoes_ok check (opcoes_ok(opcoes)),
     constraint produtos_imagem_ok check (imagem is null or (length(imagem) <= 500 and imagem ~ '^(p:[a-z]+|https://.+)$')),
     constraint produtos_texto_ok  check (char_length(btrim(nome)) between 1 and 80 and char_length(descricao) <= 300)
 );
@@ -123,7 +157,7 @@ create table pedidos (
     forma_pagamento  text check (forma_pagamento in ('Pix','Cartão','Dinheiro')),
     taxa_entrega     numeric(10,2) not null default 0,
     distancia_km     numeric(6,2),
-    itens            jsonb not null default '[]',        -- [{pid, nome, qtd, preco, obs}] com preço do momento do pedido
+    itens            jsonb not null default '[]',        -- [{pid, nome, qtd, preco, opcoes, obs}]: preço do momento (já com as opções) e nomes das opções
     total            numeric(10,2) not null default 0,
     entregador_id    text references entregadores(id) on delete set null,
     origem           text not null default 'Cardápio' check (origem in ('Cardápio','Balcão')),
@@ -193,6 +227,7 @@ declare
     v_lista jsonb := '[]'; v_sub numeric(10,2) := 0; v_taxa numeric(10,2) := 0;
     v_origem text; v_id uuid; v_num int; v_km numeric(6,2);
     v_dig text; v_pend int; v_hora int;
+    v_extra numeric; v_nomes jsonb; v_g jsonb; v_o jsonb; v_ops jsonb; v_n int; v_tot int;
 begin
     if p_tipo not in ('Mesa','Delivery') then raise exception 'Tipo de pedido inválido.'; end if;
     if p_forma not in ('Pix','Cartão','Dinheiro') then raise exception 'Forma de pagamento inválida.'; end if;
@@ -259,9 +294,29 @@ begin
         if not found then raise exception 'Um dos itens não está mais disponível.'; end if;
         v_qtd := coalesce((v_it->>'qtd')::int, 0);
         if v_qtd not between 1 and 50 then raise exception 'Quantidade inválida.'; end if;
+
+        -- opções (tamanho, borda, extras): confere grupo a grupo e soma o preço delas, sempre pelo cadastro do banco
+        v_ops := coalesce(v_it->'ops', '[]'::jsonb);
+        if jsonb_typeof(v_ops) <> 'array' or jsonb_array_length(v_ops) > 40 then raise exception 'Opções inválidas.'; end if;
+        v_extra := 0; v_nomes := '[]'; v_tot := 0;
+        for v_g in select * from jsonb_array_elements(v_prod.opcoes) loop
+            v_n := 0;
+            for v_o in select * from jsonb_array_elements(v_g->'itens') loop
+                if v_ops @> to_jsonb(v_o->>'id') then
+                    v_n := v_n + 1;
+                    v_extra := v_extra + (v_o->>'preco')::numeric;
+                    v_nomes := v_nomes || to_jsonb(v_o->>'nome');
+                end if;
+            end loop;
+            if v_n < (v_g->>'min')::int then raise exception 'Escolha uma opção em "%" (%).', v_g->>'nome', v_prod.nome; end if;
+            if v_n > (v_g->>'max')::int then raise exception 'Opções demais em "%" (%).', v_g->>'nome', v_prod.nome; end if;
+            v_tot := v_tot + v_n;
+        end loop;
+        if v_tot <> jsonb_array_length(v_ops) then raise exception 'Opções inválidas.'; end if;   -- id que não existe ou repetido
+
         v_lista := v_lista || jsonb_build_object('pid', v_prod.id, 'nome', v_prod.nome, 'qtd', v_qtd,
-                                                 'preco', v_prod.preco, 'obs', left(coalesce(v_it->>'obs',''), 200));
-        v_sub := v_sub + v_prod.preco * v_qtd;
+                       'preco', v_prod.preco + v_extra, 'opcoes', v_nomes, 'obs', left(coalesce(v_it->>'obs',''), 200));
+        v_sub := v_sub + (v_prod.preco + v_extra) * v_qtd;
     end loop;
 
     insert into pedidos (tipo, mesa_id, cliente_nome, cliente_tel, endereco, forma_pagamento, taxa_entrega, distancia_km, itens, total, origem)

@@ -9,7 +9,7 @@ DS.V.Cadastro = (function(){
   function linhaItem(p, ix, total){
     return `<div class="it-row ${p.disp ? '' : 'off'}">
       <div class="ic sm">${H.imgProd(p)}</div>
-      <div class="it-t"><b>${esc(p.nome)}</b><small>${esc(p.desc) || 'Sem descrição'}</small></div>
+      <div class="it-t"><b>${esc(p.nome)}</b><small>${esc(p.desc) || 'Sem descrição'}${p.ops && p.ops.length ? ` · <span class="op-tag">${p.ops.length} ${p.ops.length === 1 ? 'grupo' : 'grupos'} de opções</span>` : ''}</small></div>
       <input class="in it-preco" type="number" step="0.10" min="0" value="${p.preco.toFixed(2)}" data-chg="preco" data-id="${p.id}" aria-label="Preço de ${esc(p.nome)}">
       <label class="switch"><input type="checkbox" data-chg="disp" data-id="${p.id}" ${p.disp ? 'checked' : ''} aria-label="Disponível: ${esc(p.nome)}"><i></i></label>
       <div class="it-ac">
@@ -44,6 +44,21 @@ DS.V.Cadastro = (function(){
         ${g.lista.map((p, i) => linhaItem(p, i, g.lista.length)).join('')}</section>`).join('')}`;
   }
 
+  // opções do item: grupos (Tamanho, Borda, Extras...) e, em cada um, as opções com preço a mais
+  function opcoesEditor(f){
+    const O = DS.M.Opcoes, gs = f.ops || [];
+    return `<div class="op-ed"><div class="op-ed-h"><b>Opções do item</b><small>Tamanho, borda, extras... cada opção pode custar a mais. Deixe sem nada se o item não tem opções.</small></div>
+      ${gs.map((g, gi) => `<div class="op-gr">
+        <div class="op-gr-h"><input class="in" id="opg-${gi}" data-bind="Ed.f.ops.${gi}.nome" value="${esc(g.nome)}" maxlength="40" placeholder="Nome do grupo (ex.: Tamanho)" aria-label="Nome do grupo">
+          <button class="btn sm dng" data-act="opGrupoRm" data-g="${gi}" aria-label="Remover o grupo ${esc(g.nome)}">Remover</button></div>
+        <select class="in" data-bind="Ed.f.ops.${gi}.tipo" aria-label="Como o cliente escolhe">${O.TIPOS.map(t => `<option value="${t[0]}" ${g.tipo === t[0] ? 'selected' : ''}>${t[1]}</option>`).join('')}</select>
+        ${g.itens.map((o, oi) => `<div class="op-ln"><input class="in" id="opn-${gi}-${oi}" data-bind="Ed.f.ops.${gi}.itens.${oi}.nome" value="${esc(o.nome)}" maxlength="60" placeholder="Opção (ex.: Grande)" aria-label="Nome da opção">
+          <input class="in op-pr" inputmode="decimal" data-bind="Ed.f.ops.${gi}.itens.${oi}.preco" value="${esc(o.preco)}" placeholder="+ R$ 0,00" aria-label="Preço a mais da opção">
+          <button class="btn sm" data-act="opOpcaoRm" data-g="${gi}" data-o="${oi}" aria-label="Remover a opção ${esc(o.nome)}">✕</button></div>`).join('')}
+        <button class="btn sm" data-act="opOpcaoNova" data-g="${gi}" ${g.itens.length >= 20 ? 'disabled' : ''}>+ Opção</button></div>`).join('')}
+      <button class="btn" data-act="opGrupoNovo" ${gs.length >= 8 ? 'disabled' : ''}>+ Grupo de opções</button></div>`;
+  }
+
   // janela de criar/editar item (desenhada pelo controller dentro de #modal-itens)
   function editor(){
     const e = ED(), f = e.f; if(!f) return '';
@@ -65,6 +80,7 @@ DS.V.Cadastro = (function(){
           <div class="two2"><label class="fld"><span>Preço (R$)</span><input class="in" id="ed-preco" inputmode="decimal" placeholder="0,00" data-bind="Ed.f.preco" value="${esc(f.preco)}"></label>
             <label class="fld"><span>Categoria</span><select class="in" data-bind="Ed.f.cat">${S.categorias.map(c => `<option value="${c.id}" ${f.cat === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label></div>
           <label class="ed-disp"><span class="switch"><input type="checkbox" data-chg="edDisp" ${f.disp ? 'checked' : ''}><i></i></span><span>Disponível no cardápio</span></label>
+          ${opcoesEditor(f)}
           ${f.erro ? `<p class="err" role="alert">${esc(f.erro)}</p>` : ''}
         </div>
         <div class="mdl-f">${novo ? '<span></span>' : '<button class="btn dng" data-act="excluiItem">Excluir item</button>'}

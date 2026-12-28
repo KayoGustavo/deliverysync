@@ -75,7 +75,7 @@ DS.V.Acompanhar = (function(){
       </section>
       ${pagarPix(d)}
       <section class="card pad" style="margin-top:14px"><div class="sec-h"><h2>Resumo</h2></div>
-        ${d.itens.map(i => `<div class="ln"><span>${i.qtd}x ${esc(i.nome)}${i.obs ? `<br><small class="hint">${esc(i.obs)}</small>` : ''}</span><span>${brl(i.qtd * i.preco)}</span></div>`).join('')}
+        ${d.itens.map(i => `<div class="ln"><span>${i.qtd}x ${esc(i.nome)}${DS.V.H.ops(i)}${i.obs ? `<br><small class="hint">${esc(i.obs)}</small>` : ''}</span><span>${brl(i.qtd * i.preco)}</span></div>`).join('')}
         ${Number(d.taxa) > 0 ? `<div class="ln"><span>Taxa de entrega</span><span>${brl(d.taxa)}</span></div>` : ''}
         <div class="ln" style="font-size:18px;font-weight:800;border:0"><span>Total</span><span>${brl(d.total)}</span></div>
         <div class="ln"><span>${mesa ? 'Mesa' : 'Entrega'}</span><span style="text-align:right">${local}</span></div>

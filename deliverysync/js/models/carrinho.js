@@ -23,9 +23,12 @@ DS.M.Carrinho = (function(){
     },
     total(){ return C.subtotal() + C.taxa(); },
 
-    adicionar(prod){
-      const e = C.itens.find(i => i.pid === prod.id && !i.obs);
-      if(e) e.qtd++; else C.itens.push({pid:prod.id, nome:prod.nome, preco:prod.preco, qtd:1, obs:''});
+    // ids = opções escolhidas (tamanho, borda, extras). Mesma escolha soma na mesma linha; escolha diferente abre outra linha.
+    adicionar(prod, ids){
+      const O = DS.M.Opcoes; ids = (ids || []).slice().sort(); const chave = ids.join(',');
+      const e = C.itens.find(i => i.pid === prod.id && (i.chave || '') === chave && !i.obs);
+      if(e) e.qtd++;
+      else C.itens.push({pid:prod.id, nome:prod.nome, preco:ids.length ? O.precoUnit(prod, ids) : prod.preco, qtd:1, obs:'', ops:ids, opcoes:ids.length ? O.nomes(prod, ids) : [], chave});
       C.err = ''; C.enviado = null;
     },
     mais(ix){ C.itens[ix].qtd++; C.err = ''; },

@@ -35,7 +35,7 @@ DS.V.Pedidos = (function(){
     else if(temTel && p.status === 'Pronto') zap = btn(W.pronto(p), 'Avisar pronto no WhatsApp');
     else if(temTel && p.status === 'Em Rota') zap = btn(W.saidaParaEntrega(p), 'Avisar saída no WhatsApp');
     return `<article class="oc ${sc(p.status)}"><div class="oc-h"><div><b>#${p.numero} · ${titulo}</b><small>${sub}</small></div><span class="time ${cls}" title="Tempo desde o pedido">${t} min</span></div>
-      <ul>${p.itens.map(i => `<li><b>${i.qtd}x</b><span>${esc(i.nome)}${i.obs ? `<em>${esc(i.obs)}</em>` : ''}</span></li>`).join('')}</ul>
+      <ul>${p.itens.map(i => `<li><b>${i.qtd}x</b><span>${esc(i.nome)}${DS.V.H.ops(i)}${i.obs ? `<em>${esc(i.obs)}</em>` : ''}</span></li>`).join('')}</ul>
       <div class="oc-f"><span>${esc(p.forma || '')}${p.origem ? ' · ' + esc(p.origem) : ''}${pixTag}${freteTag}</span><strong>${brl(P().total(p))}</strong></div>
       <div class="acts">${acoes}${pixBtn}${zap}<button class="btn sm" data-act="imprimir" data-id="${p.id}">${svg('print')}Imprimir comanda</button>${cancela}</div></article>`;
   }

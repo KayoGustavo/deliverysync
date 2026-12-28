@@ -32,7 +32,7 @@ DS.V.Mesas = (function(){
       // em centavos, com o mesmo arredondamento do banco (fechar_conta), para o total na tela e no Pix baterem
       const cents = Math.round(sub * 100), totC = S.servico ? Math.floor((cents * 110 + 50) / 100) : cents, serv = (totC - cents) / 100, tot = totC / 100;
       comanda = `<section class="card comanda" id="comanda"><h2>Comanda da mesa ${m.numero}</h2>
-        ${ps.length ? ps.map(p => p.itens.map(i => `<div class="ln"><span>${i.qtd}x ${esc(i.nome)}</span><span>${brl(i.qtd * i.preco)}</span></div>`).join('')).join('') : '<p class="hint">Nenhum pedido nesta mesa.</p>'}
+        ${ps.length ? ps.map(p => p.itens.map(i => `<div class="ln"><span>${i.qtd}x ${esc(i.nome)}${DS.V.H.ops(i)}</span><span>${brl(i.qtd * i.preco)}</span></div>`).join('')).join('') : '<p class="hint">Nenhum pedido nesta mesa.</p>'}
         <div class="ln"><span>Subtotal</span><b>${brl(sub)}</b></div>
         <label class="ln" style="cursor:pointer"><span><input type="checkbox" data-chg="servico" ${S.servico ? 'checked' : ''}> Serviço de 10%</span><span>${brl(serv)}</span></label>
         <div class="ln" style="font-size:18px;font-weight:800;border:0"><span>Total</span><span>${brl(tot)}</span></div>

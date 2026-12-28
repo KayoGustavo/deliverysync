@@ -1,13 +1,34 @@
 /* VIEW · cardápio e gaveta do pedido (o que o cliente vê; a equipe reaproveita em "Novo pedido") */
 DS.V.Cardapio = (function(){
-  const { esc, brl, svg, imgProd } = DS.V.H;
+  const { esc, brl, svg, imgProd, ops } = DS.V.H;
 
   function produto(p){
     return `<article class="item ${p.disp ? '' : 'off'}" data-busca="${esc((p.nome + ' ' + p.desc).toLowerCase())}">
       <div class="ic">${imgProd(p)}</div>
       <div><h3>${esc(p.nome)}</h3><p>${esc(p.desc)}</p>
-        <div class="row"><span class="price">${brl(p.preco)}</span>
-        ${p.disp ? `<button class="btn pri sm" data-act="add" data-id="${p.id}">${svg('plus')}Adicionar</button>` : `<span class="hint">Indisponível</span>`}</div></div></article>`;
+        <div class="row"><span class="price">${DS.M.Opcoes.tem(p) ? '<small>a partir de</small> ' + brl(DS.M.Opcoes.aPartirDe(p)) : brl(p.preco)}</span>
+        ${p.disp ? `<button class="btn pri sm" data-act="add" data-id="${p.id}">${svg('plus')}${DS.M.Opcoes.tem(p) ? 'Escolher' : 'Adicionar'}</button>` : `<span class="hint">Indisponível</span>`}</div></div></article>`;
+  }
+
+  // janela de escolha das opções de um item (tamanho, borda, extras); DS.S.esc guarda o que já foi marcado
+  function escolha(){
+    const e = DS.S.esc, p = e && DS.S.produtos.find(x => x.id === e.pid); if(!p) return '';
+    const O = DS.M.Opcoes, total = O.precoUnit(p, O.ids(e.sel));
+    const grupos = p.ops.map(g => {
+      const unico = g.max === 1, sel = e.sel[g.id] || [], cheio = !unico && sel.length >= g.max;
+      const regra = unico ? (g.min ? 'Obrigatório · escolha 1' : 'Opcional · escolha até 1') : (g.min ? 'Escolha de ' + g.min + ' a ' + g.max : 'Opcional · até ' + g.max);
+      const linha = o => `<label class="op-o"><input type="${unico ? 'radio' : 'checkbox'}" name="og-${g.id}" data-chg="escOp" data-g="${g.id}" data-o="${o.id}" ${sel.indexOf(o.id) >= 0 ? 'checked' : ''} ${cheio && sel.indexOf(o.id) < 0 ? 'disabled' : ''}><span>${esc(o.nome)}</span>${Number(o.preco) > 0 ? `<em>+ ${brl(o.preco)}</em>` : ''}</label>`;
+      return `<fieldset class="op-g"><legend><b>${esc(g.nome)}</b><small>${regra}</small></legend>
+        ${unico && !g.min ? `<label class="op-o"><input type="radio" name="og-${g.id}" data-chg="escOp" data-g="${g.id}" data-o="" ${sel.length ? '' : 'checked'}><span>Nenhum</span></label>` : ''}
+        ${g.itens.map(linha).join('')}</fieldset>`;
+    }).join('');
+    return `<div class="mdl-bg" data-act="escFecha"></div>
+      <div class="mdl-box" role="dialog" aria-modal="true" aria-label="Escolher opções de ${esc(p.nome)}">
+        <div class="mdl-h"><h2>${esc(p.nome)}</h2><button class="btn sm" data-act="escFecha">Fechar</button></div>
+        <div class="mdl-b">${p.desc ? `<p class="hint" style="margin-bottom:12px">${esc(p.desc)}</p>` : ''}${grupos}
+          ${e.erro ? `<p class="err" role="alert">${esc(e.erro)}</p>` : ''}</div>
+        <div class="mdl-f"><button class="btn pri blk" data-act="escAdd" style="min-height:48px;font-size:15.5px">Adicionar · ${brl(total)}</button></div>
+      </div>`;
   }
 
   // tela de revisão: tudo o que vai ser enviado, com o frete, antes do "Confirmar pedido"
@@ -28,7 +49,7 @@ DS.V.Cardapio = (function(){
 
   function revisao(C){
     const f = C.form, ent = C.modo === 'Entrega', mesa = DS.S.mesas.find(m => m.id === C.mesaSel), km = C.km();
-    const itens = C.itens.map(i => `<div class="rv-it"><b class="q">${i.qtd}x</b><div><span>${esc(i.nome)}</span>${i.obs ? `<small>${esc(i.obs)}</small>` : ''}</div><span>${brl(i.qtd * i.preco)}</span></div>`).join('');
+    const itens = C.itens.map(i => `<div class="rv-it"><b class="q">${i.qtd}x</b><div><span>${esc(i.nome)}</span>${ops(i)}${i.obs ? `<small>${esc(i.obs)}</small>` : ''}</div><span>${brl(i.qtd * i.preco)}</span></div>`).join('');
     const onde = ent
       ? `<div class="rv-bl"><span class="rv-t">Entregar em</span><p>${esc(C.endereco())}</p>${km != null ? `<small>${String(km).replace('.', ',')} km do restaurante</small>` : C.frete.padrao ? '<small>Frete padrão: o restaurante confirma o valor final com você.</small>' : ''}</div>`
       : `<div class="rv-bl"><span class="rv-t">Mesa</span><p>Mesa ${mesa ? mesa.numero : '?'}</p></div>`;
@@ -114,7 +135,7 @@ DS.V.Cardapio = (function(){
     if(C.revisando && !staff) return cab('Confirme seu pedido') + revisao(C);
 
     return h + `<div class="db">
-      ${C.itens.map((i, ix) => `<div class="ci"><div class="ci-top"><span>${esc(i.nome)}</span><span>${brl(i.qtd * i.preco)}</span></div>
+      ${C.itens.map((i, ix) => `<div class="ci"><div class="ci-top"><span>${esc(i.nome)}${ops(i)}</span><span>${brl(i.qtd * i.preco)}</span></div>
         <div class="ci-bot"><div class="qty"><button data-act="menos" data-i="${ix}" aria-label="Diminuir">−</button><b>${i.qtd}</b><button data-act="mais" data-i="${ix}" aria-label="Aumentar">+</button></div>
         <input class="in" data-obs="${ix}" value="${esc(i.obs)}" placeholder="Observação (ex.: sem cebola)" aria-label="Observação de ${esc(i.nome)}"></div></div>`).join('')}
       <div class="seg" style="margin-top:16px"><button class="${!ent ? 'on' : ''}" data-act="modo" data-m="Mesa">Na mesa</button><button class="${ent ? 'on' : ''}" data-act="modo" data-m="Entrega">Entrega</button></div>
@@ -135,5 +156,5 @@ DS.V.Cardapio = (function(){
     </div>`;
   }
 
-  return { pagina, gaveta };
+  return { pagina, gaveta, escolha };
 })();

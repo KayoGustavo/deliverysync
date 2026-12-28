@@ -56,5 +56,8 @@ DS.V.H = (function(){
     return icoFor(p.cat);
   }
 
-  return { esc, brl, sc, mins, svg, MARK, icoFor, PADROES, arte, imgProd };
+  // linha pequena com as opções escolhidas do item ("Grande · Bacon"); vazia quando o item não tem
+  const ops = i => i.opcoes && i.opcoes.length ? `<small class="ops">${esc(i.opcoes.join(' · '))}</small>` : '';
+
+  return { esc, brl, sc, mins, svg, MARK, icoFor, PADROES, arte, imgProd, ops };
 })();

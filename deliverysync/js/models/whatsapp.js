@@ -22,7 +22,7 @@ DS.M.Whats = (function(){
   // resumo usado por todas as mensagens
   function resumo(p){
     const ent = p.tipo === 'Delivery', mesa = DS.S.mesas.find(m => m.id === p.mesaId);
-    const itens = p.itens.map(i => '• ' + i.qtd + 'x ' + i.nome + ' — ' + brl(i.qtd * i.preco) + (i.obs ? '\n   📝 _' + i.obs + '_' : '')).join('\n');
+    const itens = p.itens.map(i => '• ' + i.qtd + 'x ' + i.nome + (i.opcoes && i.opcoes.length ? ' (' + i.opcoes.join(', ') + ')' : '') + ' — ' + brl(i.qtd * i.preco) + (i.obs ? '\n   📝 _' + i.obs + '_' : '')).join('\n');
     const sub = p.itens.reduce((s, i) => s + i.qtd * i.preco, 0), taxa = ent ? Number(p.taxa) : 0;
     return [
       '🏪 *' + DS.S.rest.nome + '*',

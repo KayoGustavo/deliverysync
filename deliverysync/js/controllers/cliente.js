@@ -8,10 +8,41 @@
   A.abreCarrinho = () => { R.gaveta(); document.body.classList.remove('nav-open'); document.body.classList.add('cart-open'); };
   A.cat = el => { R.fecha(); const t = document.getElementById('cat-' + el.dataset.id); if(t) t.scrollIntoView({behavior:'smooth'}); };
 
+  // janela de escolha das opções (tamanho, borda, extras)
+  const caixaEsc = () => {
+    let m = document.getElementById('modal-opcoes');
+    if(!m){ m = document.createElement('div'); m.id = 'modal-opcoes'; m.className = 'mdl'; document.body.appendChild(m); }
+    return m;
+  };
+  function desenhaEsc(){
+    const m = caixaEsc(), b0 = m.querySelector('.mdl-b'), topo = b0 ? b0.scrollTop : 0;
+    m.innerHTML = DS.V.Cardapio.escolha(); m.hidden = false; document.body.classList.add('mdl-open');
+    const b1 = m.querySelector('.mdl-b'); if(b1) b1.scrollTop = topo;
+  }
+  function fechaEsc(){
+    const m = document.getElementById('modal-opcoes'); if(m){ m.hidden = true; m.innerHTML = ''; }
+    document.body.classList.remove('mdl-open'); DS.S.esc = null;
+  }
   A.add = el => {
     const p = prod(el.dataset.id); if(!p || !p.disp) return;
+    if(DS.M.Opcoes.tem(p)){ DS.S.esc = {pid:p.id, sel:{}, erro:''}; desenhaEsc(); return; }
     Cart.adicionar(p); R.carrinho(); L.aviso(p.nome + ' adicionado');
   };
+  DS.C.mudancas.escOp = el => {
+    const e = DS.S.esc, p = e && prod(e.pid), g = p && p.ops.find(x => x.id === el.dataset.g); if(!g) return;
+    const o = el.dataset.o, atual = e.sel[g.id] || [];
+    e.sel[g.id] = g.max === 1 ? (o ? [o] : []) : (el.checked ? atual.concat(o).slice(0, g.max) : atual.filter(x => x !== o));
+    e.erro = ''; desenhaEsc();
+    const f = document.querySelector('#modal-opcoes [data-g="' + g.id + '"][data-o="' + o + '"]'); if(f) f.focus();
+  };
+  A.escAdd = () => {
+    const e = DS.S.esc, p = e && prod(e.pid); if(!p) return;
+    const erro = DS.M.Opcoes.faltando(p, e.sel);
+    if(erro){ e.erro = erro; desenhaEsc(); return; }
+    Cart.adicionar(p, DS.M.Opcoes.ids(e.sel)); fechaEsc(); R.carrinho(); L.aviso(p.nome + ' adicionado');
+  };
+  A.escFecha = () => fechaEsc();
+  document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && DS.S.esc) fechaEsc(); });
   A.mais = el => { Cart.mais(+el.dataset.i); R.carrinho(); };
   A.menos = el => { Cart.menos(+el.dataset.i); R.carrinho(); };
   A.modo = el => { Cart.modo = el.dataset.m; Cart.err = ''; R.gaveta(); };
@@ -95,7 +126,7 @@
       Cart.enviado = {id:r.id, numero:r.numero, link:DS.M.Whats.linkAcompanhamento(r.id), pedido:{
         id:r.id, numero:r.numero, tipo:Cart.modo === 'Entrega' ? 'Delivery' : 'Mesa', mesaId:Cart.mesaSel,
         cliente:Cart.form.nome.trim(), tel:Cart.form.tel, end:Cart.endereco(), forma:Cart.form.forma,
-        taxa:Cart.taxa(), km:Cart.km(), itens:Cart.itens.map(i => ({qtd:i.qtd, nome:i.nome, preco:i.preco, obs:i.obs}))}};
+        taxa:Cart.taxa(), km:Cart.km(), itens:Cart.itens.map(i => ({qtd:i.qtd, nome:i.nome, preco:i.preco, opcoes:i.opcoes || [], obs:i.obs}))}};
       DS.M.Pedido.lembrar(r.id, r.numero);
       Cart.revisando = false;
       Cart.esvaziaItens();
