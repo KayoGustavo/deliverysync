@@ -64,7 +64,7 @@ DS.V.Cardapio = (function(){
     </div>
     <div class="df">${C.err ? `<p class="err" role="alert">${esc(C.err)}</p>` : ''}
       <div class="tot"><span>Subtotal</span><span>${brl(C.subtotal())}</span></div>
-      ${ent ? `<div class="tot"><span>Taxa de entrega</span><span>${C.taxa() > 0 ? brl(C.taxa()) : 'Grátis'}</span></div>` : ''}
+      ${ent ? `<div class="tot"><span>Taxa de entrega</span><span>${DS.M.Bairro.ativo() && !DS.M.Bairro.acha(C.form.bairro) ? 'escolha o bairro' : C.taxa() > 0 ? brl(C.taxa()) : 'Grátis'}</span></div>` : ''}
       <div class="tot g"><span>Total</span><span>${brl(C.total())}</span></div>
       <button class="btn pri blk" id="btnConfirmar" data-act="finalizar" style="min-height:50px;font-size:16px" ${C.enviando ? 'disabled' : ''}>${C.enviando ? 'Enviando…' : 'Confirmar pedido'}</button>
       <button class="btn blk" data-act="voltar" ${C.enviando ? 'disabled' : ''}>Voltar e editar</button>
@@ -166,7 +166,7 @@ DS.V.Cardapio = (function(){
     </div>
     <div class="df">${C.err ? `<p class="err" role="alert">${esc(C.err)}</p>` : fechada ? `<p class="err" role="alert">${esc(DS.M.Loja.mensagem())}</p>` : ''}
       <div class="tot"><span>Subtotal</span><span>${brl(C.subtotal())}</span></div>
-      ${ent ? `<div class="tot"><span>Taxa de entrega</span><span>${DS.M.Frete.ativo() && !C.freteOk() ? 'a partir de ' : ''}${brl(C.taxa())}</span></div>` : ''}
+      ${ent ? `<div class="tot"><span>Taxa de entrega</span><span>${DS.M.Bairro.ativo() && !DS.M.Bairro.acha(C.form.bairro) ? 'escolha o bairro' : (DS.M.Frete.ativo() && !C.freteOk() ? 'a partir de ' : '') + brl(C.taxa())}</span></div>` : ''}
       <div class="tot g"><span>Total</span><span>${brl(C.total())}</span></div>
       <button class="btn ${staff ? 'pri' : 'pri'} blk" id="btnFinalizar" data-act="${staff ? 'registrar' : 'revisar'}" style="min-height:50px;font-size:16px" ${C.enviando || fechada ? 'disabled' : ''}>${C.enviando ? 'Enviando…' : fechada ? 'Loja fechada' : staff ? 'Registrar pedido' : 'Revisar pedido'}</button>
       ${staff ? '' : '<p class="note">Você confere tudo antes de enviar.</p>'}

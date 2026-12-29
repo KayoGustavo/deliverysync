@@ -45,7 +45,7 @@ begin
     if p is null or jsonb_typeof(p) <> 'array' or jsonb_array_length(p) > 200 then return false; end if;
     for b in select * from jsonb_array_elements(p) loop
         if jsonb_typeof(b) <> 'object' or jsonb_typeof(b->'nome') <> 'string' or jsonb_typeof(b->'taxa') <> 'number' then return false; end if;
-        n := lower(btrim(b->>'nome'));
+        n := translate(lower(btrim(b->>'nome')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc');
         if char_length(n) not between 1 and 60 or n = any(nomes) then return false; end if;
         if (b->>'taxa')::numeric not between 0 and 9999 then return false; end if;
         nomes := nomes || n;
@@ -307,7 +307,7 @@ begin
             v_taxa := v_cfg.taxa + greatest(0, ceil(v_km - v_cfg.frete_km_incluso)) * v_cfg.frete_por_km;
         end if;
         -- frete por bairro: a taxa sai da lista cadastrada, nunca do navegador. A equipe no balcão pode deixar sem bairro (vale a taxa padrão).
-        if v_cfg.frete_modo = 'bairro' and not (v_origem = 'Balcão' and btrim(coalesce(p_bairro,'')) = '') then
+        if v_cfg.frete_modo = 'bairro' then
             select b into v_b from jsonb_array_elements(v_cfg.frete_bairros) b
              where lower(btrim(b->>'nome')) = lower(btrim(coalesce(p_bairro,''))) limit 1;
             if v_b is null then raise exception 'Escolha um bairro da lista de entrega.'; end if;
