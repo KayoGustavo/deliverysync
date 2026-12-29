@@ -17,14 +17,14 @@ DS.M.Store = (function(){
   });
   const endVazio = () => ({cep:'', rua:'', num:'', comp:'', bairro:'', cidade:'', uf:'', loc:'', rotulo:''});
   const vazio = () => ({
-    rest:{nome:'Restaurante', cor:'#FF6B00', taxa:0, preparo:30, banner:'', logo:'', whats:'', freteModo:'fixo', kmIncluso:2, porKm:1.5, raioMax:10, lat:null, lon:null, end:endVazio(), pix:{chave:'', nome:'', cidade:''}, loja:{modo:'aberta', horarios:DS.M.Loja.padrao(), fuso:'America/Sao_Paulo'}},
+    rest:{nome:'Restaurante', cor:'#FF6B00', taxa:0, preparo:30, banner:'', logo:'', whats:'', freteModo:'fixo', bairros:[], kmIncluso:2, porKm:1.5, raioMax:10, lat:null, lon:null, end:endVazio(), pix:{chave:'', nome:'', cidade:''}, loja:{modo:'aberta', horarios:DS.M.Loja.padrao(), fuso:'America/Sao_Paulo'}},
     categorias:[], produtos:[], mesas:[], entregadores:[], pedidos:[], caixa:[]
   });
 
   // ---------- linhas do banco -> objetos que as views já conhecem ----------
   const num = (v, d) => v == null ? d : Number(v);
   const deConfig = r => ({nome:r.nome, cor:r.cor, taxa:Number(r.taxa), preparo:Number(r.preparo), banner:r.banner || '', logo:r.logo || '', whats:r.whats || '',
-    freteModo:r.frete_modo || 'fixo', kmIncluso:num(r.frete_km_incluso, 2), porKm:num(r.frete_por_km, 1.5), raioMax:num(r.frete_raio_max, 10),
+    freteModo:r.frete_modo || 'fixo', bairros:DS.M.Bairro.doBanco(r.frete_bairros), kmIncluso:num(r.frete_km_incluso, 2), porKm:num(r.frete_por_km, 1.5), raioMax:num(r.frete_raio_max, 10),
     lat:num(r.lat, null), lon:num(r.lon, null), end:Object.assign(endVazio(), r.endereco || {}),
     pix:{chave:r.pix_chave || '', nome:r.pix_nome || '', cidade:r.pix_cidade || ''},
     loja:{modo:r.loja_modo || 'aberta', horarios:Array.isArray(r.horarios) && r.horarios.length === 7 ? r.horarios : DS.M.Loja.padrao(), fuso:r.fuso || 'America/Sao_Paulo'}});
@@ -122,10 +122,13 @@ DS.M.Store = (function(){
   let tCfg = null;
   async function salvarConfig(){
     const r = DS.S.rest;
-    ok(await db().from('config_restaurante').update({
+    const dados = {
       nome:r.nome, cor:r.cor, banner:r.banner, logo:r.logo, whats:DS.M.Whats.numero(r.whats), taxa:r.taxa, preparo:r.preparo,
       frete_modo:r.freteModo, frete_km_incluso:r.kmIncluso, frete_por_km:r.porKm, frete_raio_max:Math.max(0.1, r.raioMax), lat:r.lat, lon:r.lon, endereco:r.end
-    }).eq('id', 1));
+    };
+    // a lista de bairros só vai junto quando é usada (assim o site novo não quebra num banco que ainda não rodou a migração)
+    if(r.freteModo === 'bairro' || r.bairros.length) dados.frete_bairros = DS.M.Bairro.paraSalvar(r.bairros);
+    ok(await db().from('config_restaurante').update(dados).eq('id', 1));
   }
   // Loja aberta/fechada e horário: grava na hora (são poucos cliques, e o efeito precisa ser imediato)
   async function salvarLoja(){

@@ -37,6 +37,23 @@ begin
     return true;
 end $$;
 
+-- Frete por bairro: lista [{"nome":"Centro","taxa":5}]. Nomes não se repetem (sem diferenciar maiúsculas) e a taxa vai de 0 a 9999.
+create or replace function bairros_ok(p jsonb) returns boolean
+language plpgsql immutable as $$
+declare b jsonb; nomes text[] := '{}'; n text;
+begin
+    if p is null or jsonb_typeof(p) <> 'array' or jsonb_array_length(p) > 200 then return false; end if;
+    for b in select * from jsonb_array_elements(p) loop
+        if jsonb_typeof(b) <> 'object' or jsonb_typeof(b->'nome') <> 'string' or jsonb_typeof(b->'taxa') <> 'number' then return false; end if;
+        n := lower(btrim(b->>'nome'));
+        if char_length(n) not between 1 and 60 or n = any(nomes) then return false; end if;
+        if (b->>'taxa')::numeric not between 0 and 9999 then return false; end if;
+        nomes := nomes || n;
+    end loop;
+    return true;
+exception when others then return false;
+end $$;
+
 create table config_restaurante (
     id       int primary key default 1 check (id = 1),          -- sempre uma única linha
     nome     text not null default 'Seu Restaurante',
@@ -46,8 +63,10 @@ create table config_restaurante (
     whats    text not null default '' check (whats ~ '^[0-9]*$'), -- só dígitos, com 55 + DDD
     taxa     numeric(10,2) not null default 5 check (taxa >= 0),
     preparo  int not null default 30 check (preparo > 0),
-    -- frete: 'fixo' = sempre a taxa acima; 'distancia' = taxa + (km acima do incluso) x valor por km
-    frete_modo       text not null default 'fixo' check (frete_modo in ('fixo','distancia')),
+    -- frete: 'fixo' = sempre a taxa acima; 'distancia' = taxa + (km acima do incluso) x valor por km;
+    --        'bairro' = a taxa do bairro escolhido na lista frete_bairros
+    frete_modo       text not null default 'fixo' check (frete_modo in ('fixo','distancia','bairro')),
+    frete_bairros    jsonb not null default '[]' check (bairros_ok(frete_bairros)),
     frete_km_incluso numeric(5,2) not null default 2  check (frete_km_incluso >= 0),
     frete_por_km     numeric(10,2) not null default 1.5 check (frete_por_km >= 0),
     frete_raio_max   numeric(5,2) not null default 10 check (frete_raio_max > 0),
@@ -219,14 +238,14 @@ end $$;
 -- p_itens: [{"pid":"p1","qtd":2,"obs":"sem cebola"}]   Devolve {id, numero, total}
 create function criar_pedido(
     p_tipo text, p_mesa_id text, p_nome text, p_tel text, p_endereco text,
-    p_forma text, p_origem text, p_itens jsonb, p_distancia_km numeric default null
+    p_forma text, p_origem text, p_itens jsonb, p_distancia_km numeric default null, p_bairro text default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
     v_cfg config_restaurante%rowtype; v_it jsonb; v_prod produtos%rowtype; v_qtd int;
     v_lista jsonb := '[]'; v_sub numeric(10,2) := 0; v_taxa numeric(10,2) := 0;
     v_origem text; v_id uuid; v_num int; v_km numeric(6,2);
-    v_dig text; v_pend int; v_hora int;
+    v_dig text; v_pend int; v_hora int; v_b jsonb;
     v_extra numeric; v_nomes jsonb; v_g jsonb; v_o jsonb; v_ops jsonb; v_n int; v_tot int;
 begin
     if p_tipo not in ('Mesa','Delivery') then raise exception 'Tipo de pedido inválido.'; end if;
@@ -286,6 +305,15 @@ begin
                 raise exception 'Endereço fora da área de entrega (máximo % km).', v_cfg.frete_raio_max; end if;
             v_km := round(p_distancia_km, 1);
             v_taxa := v_cfg.taxa + greatest(0, ceil(v_km - v_cfg.frete_km_incluso)) * v_cfg.frete_por_km;
+        end if;
+        -- frete por bairro: a taxa sai da lista cadastrada, nunca do navegador. A equipe no balcão pode deixar sem bairro (vale a taxa padrão).
+        if v_cfg.frete_modo = 'bairro' and not (v_origem = 'Balcão' and btrim(coalesce(p_bairro,'')) = '') then
+            select b into v_b from jsonb_array_elements(v_cfg.frete_bairros) b
+             where lower(btrim(b->>'nome')) = lower(btrim(coalesce(p_bairro,''))) limit 1;
+            if v_b is null then raise exception 'Escolha um bairro da lista de entrega.'; end if;
+            if position(lower(btrim(v_b->>'nome')) in lower(p_endereco)) = 0 then
+                raise exception 'O endereço não confere com o bairro escolhido.'; end if;
+            v_taxa := (v_b->>'taxa')::numeric;
         end if;
     end if;
 

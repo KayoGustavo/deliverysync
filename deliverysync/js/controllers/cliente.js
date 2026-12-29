@@ -72,12 +72,19 @@
     try{
       const r = await DS.M.Cep.buscar(c);
       Object.assign(f, {rua:r.rua || f.rua, bairro:r.bairro || f.bairro, cidade:r.cidade, uf:r.uf});
+      // frete por bairro: só vale um bairro da lista; o CEP pode trazer um nome parecido ("Agua Verde" = "Água Verde")
+      if(DS.M.Bairro.ativo()){
+        const b = DS.M.Bairro.acha(f.bairro);
+        if(b) f.bairro = b.nome;
+        else { if(f.bairro) Cart.cep.erro = 'Não achei "' + f.bairro + '" na nossa lista de entrega. Escolha o bairro abaixo.'; f.bairro = ''; }
+      }
       Cart.cep.ultimo = c;
     }catch(e){ Cart.cep.erro = e.message; }
     Cart.cep.carregando = false; R.gaveta();
     const n = document.getElementById(Cart.cep.erro ? 'f-cep' : (f.rua ? 'f-num' : 'f-rua')); if(n) n.focus();
   }
   A.buscaCep = () => buscaCep(true);
+  DS.C.mudancas.bairroSel = () => { Cart.err = ''; R.gaveta(); };   // o frete e o total mudam com o bairro
   DS.C.mudancas.cep = el => { Cart.form.cep = DS.M.Cep.fmt(el.value); el.value = Cart.form.cep; return buscaCep(false); };
 
   // o aviso de loja aberta/fechada acompanha o relógio, sem o cliente precisar recarregar a página

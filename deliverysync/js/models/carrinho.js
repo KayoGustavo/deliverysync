@@ -18,6 +18,7 @@ DS.M.Carrinho = (function(){
     km(){ return C.modo === 'Entrega' && DS.M.Frete.ativo() && C.freteOk() ? C.frete.km : null; },
     taxa(){
       if(C.modo !== 'Entrega') return 0;
+      if(DS.M.Bairro.ativo()){ const b = DS.M.Bairro.acha(C.form.bairro); return b ? b.taxa : 0; }   // sem bairro escolhido ainda: nada a cobrar
       const km = C.km();
       return km != null ? DS.M.Frete.taxa(km) : DS.S.rest.taxa;
     },
@@ -44,6 +45,10 @@ DS.M.Carrinho = (function(){
         if(!f.nome.trim()) return 'Informe o nome do cliente.';
         if(!equipe && f.tel.replace(/\D/g, '').length < 10) return 'Informe um WhatsApp com DDD (o restaurante avisa por lá).';
         if(!C.enderecoOk()) return 'Informe rua, número, bairro e cidade do endereço de entrega.';
+        if(DS.M.Bairro.ativo()){
+          if(!DS.M.Bairro.lista().length) return 'A entrega ainda não está configurada. Chame o restaurante.';
+          if(!DS.M.Bairro.acha(f.bairro)) return 'Escolha o seu bairro na lista de entrega.';
+        }
         if(DS.M.Frete.ativo() && !C.freteOk()) return 'Toque em "Calcular frete" para ver o valor da entrega.';
       }
       return '';

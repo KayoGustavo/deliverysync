@@ -147,7 +147,7 @@ DS.V.Cadastro = (function(){
   }
 
   function abaEntrega(){
-    const S = DS.S, r = S.rest, e = r.end, F = DS.M.Frete, dist = r.freteModo === 'distancia';
+    const S = DS.S, r = S.rest, e = r.end, F = DS.M.Frete, dist = r.freteModo === 'distancia', bai = r.freteModo === 'bairro';
     // situação do local no mapa: salvo, desatualizado (o endereço mudou) ou ainda não definido
     const osm = r.lat != null ? `https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lon}#map=17/${r.lat}/${r.lon}` : '';
     let localizado = 'Local ainda não definido: sem ele o frete por distância fica desligado.';
@@ -160,13 +160,20 @@ DS.V.Cadastro = (function(){
     if(!F.temChave()) localizado += '<br>A chave do mapa ainda não foi colocada em <code>js/models/frete.js</code>.';
     const frete = `<section class="card pad"><div class="sec-h"><h2>Taxa de entrega</h2></div>
         <label class="fld"><span>Como cobrar</span><select class="in" data-bind="S.rest.freteModo" data-chg="freteModo">
-          <option value="fixo" ${!dist ? 'selected' : ''}>Taxa fixa</option>
+          <option value="fixo" ${!dist && !bai ? 'selected' : ''}>Taxa fixa</option>
+          <option value="bairro" ${bai ? 'selected' : ''}>Por bairro</option>
           <option value="distancia" ${dist ? 'selected' : ''}>Por distância</option></select></label>
-        <label class="fld"><span>${dist ? 'Taxa base (R$)' : 'Taxa de entrega (R$)'}</span><input class="in" type="number" step="0.5" min="0" data-bind="S.rest.taxa" data-num="1" value="${r.taxa}"></label>
+        ${bai ? '' : `<label class="fld"><span>${dist ? 'Taxa base (R$)' : 'Taxa de entrega (R$)'}</span><input class="in" type="number" step="0.5" min="0" data-bind="S.rest.taxa" data-num="1" value="${r.taxa}"></label>`}
         ${dist ? `<p class="hint" style="margin:-4px 0 12px">A taxa base cobre os primeiros km. Depois, cada km a mais soma o valor abaixo.</p>
         <div class="two2"><label class="fld"><span>Km incluídos na taxa</span><input class="in" type="number" step="0.5" min="0" data-bind="S.rest.kmIncluso" data-num="1" value="${r.kmIncluso}"></label>
         <label class="fld"><span>Cada km a mais (R$)</span><input class="in" type="number" step="0.5" min="0" data-bind="S.rest.porKm" data-num="1" value="${r.porKm}"></label></div>
-        <label class="fld"><span>Distância máxima de entrega (km)</span><input class="in" type="number" step="1" min="1" data-bind="S.rest.raioMax" data-num="1" value="${r.raioMax}"></label>` : '<p class="hint">Todo pedido de entrega paga o mesmo valor. Para cobrar pela distância, mude em <b>Como cobrar</b>.</p>'}</section>`;
+        <label class="fld"><span>Distância máxima de entrega (km)</span><input class="in" type="number" step="1" min="1" data-bind="S.rest.raioMax" data-num="1" value="${r.raioMax}"></label>` : bai ? '<p class="hint">O cliente escolhe o bairro e paga a taxa dele. Cadastre os bairros no cartão abaixo.</p>' : '<p class="hint">Todo pedido de entrega paga o mesmo valor. Para cobrar por bairro ou pela distância, mude em <b>Como cobrar</b>.</p>'}</section>`;
+    const bairros = bai ? `<section class="card pad"><div class="sec-h"><h2>Bairros atendidos</h2><span>O cliente escolhe um da lista</span></div>
+        ${r.bairros.map((b, i) => `<div class="op-ln" style="margin-bottom:8px"><input class="in" id="br-${i}" data-bind="S.rest.bairros.${i}.nome" value="${esc(b.nome)}" maxlength="60" placeholder="Nome do bairro" aria-label="Nome do bairro">
+          <input class="in op-pr" type="number" step="0.5" min="0" data-bind="S.rest.bairros.${i}.taxa" data-num="1" value="${b.taxa}" aria-label="Taxa de entrega de ${esc(b.nome) || 'este bairro'} em reais">
+          <button class="btn sm" data-act="bairroRm" data-i="${i}" aria-label="Remover ${esc(b.nome) || 'bairro'}">✕</button></div>`).join('') || '<p class="hint" style="margin-bottom:10px">Nenhum bairro ainda. Sem bairros, ninguém consegue pedir entrega.</p>'}
+        <button class="btn" data-act="bairroNovo" ${r.bairros.length >= 200 ? 'disabled' : ''}>+ Bairro</button>
+        <p class="hint" style="margin-top:10px">Cada linha é um bairro e a taxa em R$ (0 = entrega grátis). Linhas sem nome e nomes repetidos são ignorados.</p></section>` : '';
     const local = dist ? `<section class="card pad"><div class="sec-h"><h2>Endereço do restaurante</h2><span>A distância é medida a partir dele</span></div>
         <div class="fld"><span>CEP</span><div class="cep-row"><input class="in" id="r-cep" data-bind="S.rest.end.cep" data-chg="cepRest" value="${esc(e.cep)}" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="off"><button class="btn" data-act="buscaCepRest">Buscar</button></div></div>
         <label class="fld"><span>Rua</span><input class="in" id="r-rua" data-bind="S.rest.end.rua" value="${esc(e.rua)}" autocomplete="off"></label>
@@ -179,7 +186,7 @@ DS.V.Cadastro = (function(){
     const ents = `<section class="card pad"><div class="sec-h"><h2>Entregadores</h2></div>
         ${S.entregadores.map(x => `<div class="ln"><span>${esc(x.nome)}</span><button class="btn sm dng" data-act="rmEnt" data-id="${x.id}" aria-label="Remover ${esc(x.nome)}">Remover</button></div>`).join('') || '<p class="hint">Nenhum entregador.</p>'}
         <div style="display:flex;gap:8px;margin-top:12px"><input class="in" id="novoEnt" placeholder="Nome do entregador" aria-label="Nome do novo entregador"><button class="btn" data-act="addEnt">Adicionar</button></div></section>`;
-    return frete + local + ents;
+    return frete + bairros + local + ents;
   }
 
   function ajustes(){

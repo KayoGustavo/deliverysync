@@ -21,7 +21,9 @@ DS.M.Pedido = (function(){
       p_forma:f.forma,
       p_origem:DS.S.papel === 'funcionario' ? 'Balcão' : 'Cardápio',
       p_itens:cart.itens.map(i => ({pid:i.pid, qtd:i.qtd, obs:i.obs || '', ops:i.ops || []})),
-      p_distancia_km:cart.km()
+      p_distancia_km:cart.km(),
+      // só vai no modo "por bairro": assim o site continua funcionando mesmo se o banco ainda não tiver a migração
+      ...(ent && DS.M.Bairro.ativo() ? {p_bairro:DS.M.Bairro.acha(f.bairro).nome} : {})
     }));
     return r.data;
   }

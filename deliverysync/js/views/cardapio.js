@@ -71,6 +71,23 @@ DS.V.Cardapio = (function(){
     </div>`;
   }
 
+  // frete por bairro: o cliente escolhe numa lista (a taxa de cada um aparece ao lado)
+  function campoBairro(f){
+    const B = DS.M.Bairro, atual = B.acha(f.bairro);
+    return `<label class="fld"><span>Bairro</span><select class="in" id="f-bairro" data-bind="Cart.form.bairro" data-chg="bairroSel">
+        <option value="">Escolha o bairro</option>
+        ${B.lista().map(b => `<option value="${esc(b.nome)}" ${atual && atual.nome === b.nome ? 'selected' : ''}>${esc(b.nome)} · ${brl(b.taxa)}</option>`).join('')}</select></label>`;
+  }
+  // caixa do frete por bairro, logo abaixo do endereço
+  function bairroBox(C){
+    const b = DS.M.Bairro.acha(C.form.bairro), zap = DS.S.rest.whats;
+    const corpo = !DS.M.Bairro.lista().length ? '<p class="err" role="alert">A entrega ainda não está configurada. Chame o restaurante.</p>'
+      : b ? `<p class="fr-ok">Entrega para <b>${esc(b.nome)}</b> · frete <b>${brl(b.taxa)}</b></p>`
+      : '<p class="hint">Escolha o seu bairro para ver o valor do frete.</p>';
+    return `<div class="frete"><div class="fr-top"><span>Frete por bairro</span></div>${corpo}
+      ${zap ? `<p class="hint">Não achou o seu bairro? <a href="https://wa.me/${esc(zap)}" target="_blank" rel="noopener">Chame o restaurante</a>.</p>` : ''}</div>`;
+  }
+
   // endereço em campos: CEP preenche rua, bairro e cidade
   function enderecoCampos(C){
     const f = C.form, cp = C.cep;
@@ -81,7 +98,7 @@ DS.V.Cardapio = (function(){
       <label class="fld"><span>Rua</span><input class="in" id="f-rua" data-bind="Cart.form.rua" value="${esc(f.rua)}" autocomplete="address-line1"></label>
       <div class="two2" style="grid-template-columns:1fr 1.4fr"><label class="fld"><span>Número</span><input class="in" id="f-num" data-bind="Cart.form.num" value="${esc(f.num)}" inputmode="numeric" placeholder="ex.: 120" autocomplete="off"></label>
         <label class="fld"><span>Complemento <em>(opcional)</em></span><input class="in" id="f-comp" data-bind="Cart.form.comp" value="${esc(f.comp)}" placeholder="apto, bloco, referência" autocomplete="address-line2"></label></div>
-      <label class="fld"><span>Bairro</span><input class="in" id="f-bairro" data-bind="Cart.form.bairro" value="${esc(f.bairro)}" autocomplete="off"></label>
+      ${DS.M.Bairro.ativo() ? campoBairro(f) : `<label class="fld"><span>Bairro</span><input class="in" id="f-bairro" data-bind="Cart.form.bairro" value="${esc(f.bairro)}" autocomplete="off"></label>`}
       <div class="two2" style="grid-template-columns:2.2fr 1fr"><label class="fld"><span>Cidade</span><input class="in" id="f-cidade" data-bind="Cart.form.cidade" value="${esc(f.cidade)}" autocomplete="address-level2"></label>
         <label class="fld"><span>UF</span><input class="in" id="f-uf" data-bind="Cart.form.uf" value="${esc(f.uf)}" maxlength="2" style="text-transform:uppercase" autocomplete="address-level1"></label></div>`;
   }
@@ -102,7 +119,7 @@ DS.V.Cardapio = (function(){
   function pagina(){
     const S = DS.S, r = S.rest, lj = DS.M.Loja.status(), fechado = !lj.aberta && S.papel !== 'funcionario';
     return `<section class="card hero"><div><h2>${esc(r.nome)}</h2><p>${esc(r.banner)}</p></div>
-        <div class="facts"><div class="fact">Preparo médio<b>${r.preparo} min</b></div><div class="fact">Entrega<b>${DS.M.Frete.ativo() ? (r.taxa > 0 ? 'a partir de ' + brl(r.taxa) : 'por distância') : (r.taxa > 0 ? brl(r.taxa) : 'Grátis')}</b></div></div></section>
+        <div class="facts"><div class="fact">Preparo médio<b>${r.preparo} min</b></div><div class="fact">Entrega<b>${DS.M.Bairro.ativo() ? (DS.M.Bairro.lista().length ? (DS.M.Bairro.menor() === DS.M.Bairro.maior() ? (DS.M.Bairro.menor() > 0 ? brl(DS.M.Bairro.menor()) : 'Grátis') : 'a partir de ' + brl(DS.M.Bairro.menor())) : 'consulte') : DS.M.Frete.ativo() ? (r.taxa > 0 ? 'a partir de ' + brl(r.taxa) : 'por distância') : (r.taxa > 0 ? brl(r.taxa) : 'Grátis')}</b></div></div></section>
       ${fechado ? `<div class="loja-aviso" role="status"><b>Estamos fechados no momento</b><span>${esc(DS.M.Loja.mensagem(lj).replace('Estamos fechados no momento.', '').trim() || 'Você pode olhar o cardápio, mas ainda não dá para enviar pedido.')}</span>${r.loja.modo === 'horario' ? '<button class="btn sm" data-act="horarios">Ver horários</button>' : ''}</div>` : ''}
       <div id="lista">${S.categorias.map(c => {
         const ps = S.produtos.filter(p => p.cat === c.id);
@@ -142,7 +159,7 @@ DS.V.Cardapio = (function(){
       ${!ent ? `<label class="fld"><span>Número da mesa</span><select class="in" id="f-mesa" data-bind="Cart.mesaSel"><option value="">Escolha a mesa</option>${S.mesas.map(m => `<option value="${m.id}" ${C.mesaSel === m.id ? 'selected' : ''}>Mesa ${m.numero}</option>`).join('')}</select></label>` : ''}
       <label class="fld"><span>${staff ? 'Nome do cliente' : 'Seu nome'}${staff && !ent ? ' <em>(opcional)</em>' : ''}</span><input class="in" id="f-nome" data-bind="Cart.form.nome" value="${esc(f.nome)}" autocomplete="name"></label>
       <label class="fld"><span>WhatsApp ${!ent || staff ? '<em>(opcional)</em>' : '<em>(o restaurante avisa por ele)</em>'}</span><input class="in" id="f-tel" data-bind="Cart.form.tel" value="${esc(f.tel)}" inputmode="tel" placeholder="(00) 90000-0000" autocomplete="tel"></label>
-      ${ent ? enderecoCampos(C) + (DS.M.Frete.ativo() ? freteBox(C) : '') : ''}
+      ${ent ? enderecoCampos(C) + (DS.M.Bairro.ativo() ? bairroBox(C) : DS.M.Frete.ativo() ? freteBox(C) : '') : ''}
       <div class="fld"><span>Pagamento</span>
         <div class="pay">${['Pix', 'Cartão', 'Dinheiro'].map(x => `<button class="${f.forma === x ? 'on' : ''}" data-act="forma" data-f="${x}">${x}</button>`).join('')}</div>
         ${staff ? '' : ent && f.forma === 'Pix' && DS.M.Pix.ativo() ? '<p class="hint">Depois de enviar o pedido, você recebe o QR Code do Pix para pagar.</p>' : '<p class="hint">O pagamento é feito na entrega ou na mesa.</p>'}</div>

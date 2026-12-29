@@ -160,7 +160,15 @@
   };
   // ---- abas dos Ajustes ----
   A.ajTab = el => { DS.S.ajTab = el.dataset.t; R.conteudo(); };
-  G.freteModo = () => R.conteudo();   // "por distância" mostra km e endereço; "fixa" esconde
+  G.freteModo = () => R.conteudo();   // "por distância" mostra km e endereço; "por bairro" mostra a lista; "fixa" esconde
+  // lista de bairros do frete por bairro
+  A.bairroNovo = () => {
+    const r = DS.S.rest; if(r.bairros.length >= 200) return;
+    const ult = r.bairros[r.bairros.length - 1];
+    r.bairros.push({nome:'', taxa:ult ? ult.taxa : r.taxa});   // começa com o valor da linha de cima
+    R.conteudo(); const n = document.getElementById('br-' + (r.bairros.length - 1)); if(n) n.focus();
+  };
+  A.bairroRm = el => { DS.S.rest.bairros.splice(+el.dataset.i, 1); St.salvarConfigAgendado(); R.conteudo(); };
 
   // ---- Horário de funcionamento (Ajustes) ----
   async function gravaLoja(){ try{ await St.salvarLoja(); }catch(e){ L.aviso(msg(e)); } R.conteudo(); }
