@@ -44,6 +44,8 @@ DS.C.Router = (function(){
     else if(r === 'itens') h = V.Cadastro.itens();
     else if(r === 'ajustes') h = V.Cadastro.ajustes();
     else h = V.Cardapio.pagina();
+    if(r === 'acompanhar') h = V.Demo.topo() + h;                       // camada de vitrine (só se DS.DEMO.ativo)
+    else if(!['entrar', 'pedidos', 'mesas', 'itens', 'ajustes'].includes(r)) h = V.Demo.topo() + h + V.Demo.rodape();
     $('#view').innerHTML = h;
   }
   function gaveta(){ $('#drawer').innerHTML = DS.V.Cardapio.gaveta(); }

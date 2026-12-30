@@ -1,7 +1,7 @@
 /* MODEL · Frete
    Distância entre o restaurante e o endereço do cliente (OpenRouteService, plano gratuito) e o preço do frete.
    Chave grátis em openrouteservice.org (Dashboard > Request a token). Sem chave, o site usa a taxa fixa. */
-const ORS_API_KEY = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImRmZjhmYzAzOWY2ZTRkYTQ5OWIyN2Q2ZmM1ZGRiZTI4IiwiaCI6Im11cm11cjY0In0=';
+const ORS_API_KEY = 'COLE-AQUI';   // chave grátis em openrouteservice.org; não suba a sua para um repositório público
 
 window.DS = window.DS || { M:{}, V:{}, C:{} };
 

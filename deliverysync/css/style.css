@@ -412,3 +412,12 @@ textarea.in{resize:vertical;min-height:72px}
 .op-gr-h,.op-ln{display:flex;gap:8px;align-items:center}
 .op-gr-h .in,.op-ln .in:first-child{flex:1;min-width:0}
 .op-pr{width:104px;flex:none}
+/* ---- vitrine (DS.DEMO.ativo) ---- */
+.demo-faixa{margin-bottom:14px;padding:9px 14px;border-radius:12px;background:var(--surface2);border:1px dashed var(--line);color:var(--muted);font-size:13.5px;line-height:1.4}
+.demo-faixa b{color:var(--text)}
+.demo-nav{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:8px 8px 8px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:13.5px;line-height:1.4}
+.demo-nav span{flex:1}
+.demo-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:26px;border-left:6px solid var(--brand)}
+.demo-cta .hint{margin-top:2px}
+.demo-pix{margin:8px 0 10px;padding:10px 12px;border-radius:10px;border:2px solid #C0392B;background:var(--surface2);color:var(--text);font-size:14px;line-height:1.4}
+@media print{.demo-faixa,.demo-nav,.demo-cta,.demo-pix{display:none!important}}

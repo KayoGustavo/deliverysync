@@ -245,7 +245,7 @@ declare
     v_cfg config_restaurante%rowtype; v_it jsonb; v_prod produtos%rowtype; v_qtd int;
     v_lista jsonb := '[]'; v_sub numeric(10,2) := 0; v_taxa numeric(10,2) := 0;
     v_origem text; v_id uuid; v_num int; v_km numeric(6,2);
-    v_dig text; v_pend int; v_hora int; v_b jsonb;
+    v_dig text; v_pend int; v_hora int; v_b jsonb; v_aviso text := '';
     v_extra numeric; v_nomes jsonb; v_g jsonb; v_o jsonb; v_ops jsonb; v_n int; v_tot int;
 begin
     if p_tipo not in ('Mesa','Delivery') then raise exception 'Tipo de pedido inválido.'; end if;
@@ -266,6 +266,7 @@ begin
     -- Anti-spam (só para pedidos do cardápio público; a equipe no balcão não tem limite)
     if v_origem = 'Cardápio' then
         v_dig := regexp_replace(coalesce(p_tel,''), '\D', '', 'g');
+        v_dig := regexp_replace(v_dig, '^55(\d{10,11})$', '\1');   -- (42) 99999-9999 e 5542999999999 são o mesmo telefone
         if p_tipo = 'Delivery' and (length(v_dig) > 13 or v_dig ~ '^(\d)\1*$') then
             raise exception 'Informe um WhatsApp válido.'; end if;
         -- um pedido por vez de cada telefone ou mesa (evita duplo clique e briga de pedidos)
@@ -275,9 +276,9 @@ begin
                    count(*) filter (where criado_em > now() - interval '1 hour')
               into v_pend, v_hora
               from pedidos
-             where origem = 'Cardápio' and regexp_replace(cliente_tel, '\D', '', 'g') = v_dig;
+             where origem = 'Cardápio' and regexp_replace(regexp_replace(cliente_tel, '\D', '', 'g'), '^55(\d{10,11})$', '\1') = v_dig;
             if v_pend >= 2 then
-                raise exception 'Você já tem pedidos aguardando o restaurante. Espere a confirmação ou cancele um em "Meu pedido".'; end if;
+                raise exception 'Você já tem 2 pedidos aguardando confirmação. Espere o restaurante aceitar, cancele o último em "Meu pedido" ou chame no WhatsApp.'; end if;
             if v_hora >= 8 then
                 raise exception 'Muitos pedidos em pouco tempo. Tente de novo mais tarde ou chame o restaurante.'; end if;
         else
@@ -305,8 +306,11 @@ begin
                 raise exception 'Endereço fora da área de entrega (máximo % km).', v_cfg.frete_raio_max; end if;
             v_km := round(p_distancia_km, 1);
             v_taxa := v_cfg.taxa + greatest(0, ceil(v_km - v_cfg.frete_km_incluso)) * v_cfg.frete_por_km;
+        elsif v_cfg.frete_modo = 'distancia' and v_origem = 'Cardápio' then
+            -- sem km (mapa fora do ar ou endereço não localizado): vale a taxa padrão, mas o pedido avisa a equipe para confirmar o frete
+            v_aviso := ' · FRETE PADRÃO: confirmar valor';
         end if;
-        -- frete por bairro: a taxa sai da lista cadastrada, nunca do navegador. A equipe no balcão pode deixar sem bairro (vale a taxa padrão).
+        -- frete por bairro: a taxa sai da lista cadastrada, nunca do navegador.
         if v_cfg.frete_modo = 'bairro' then
             select b into v_b from jsonb_array_elements(v_cfg.frete_bairros) b
              where lower(btrim(b->>'nome')) = lower(btrim(coalesce(p_bairro,''))) limit 1;
@@ -349,7 +353,7 @@ begin
 
     insert into pedidos (tipo, mesa_id, cliente_nome, cliente_tel, endereco, forma_pagamento, taxa_entrega, distancia_km, itens, total, origem)
     values (p_tipo, case when p_tipo = 'Mesa' then p_mesa_id end, btrim(coalesce(p_nome,'')), btrim(coalesce(p_tel,'')),
-            case when p_tipo = 'Delivery' then btrim(p_endereco) end, p_forma, v_taxa, v_km, v_lista, v_sub + v_taxa, v_origem)
+            case when p_tipo = 'Delivery' then left(btrim(p_endereco), 300 - length(v_aviso)) || v_aviso end, p_forma, v_taxa, v_km, v_lista, v_sub + v_taxa, v_origem)
     returning id, numero into v_id, v_num;
 
     if p_tipo = 'Mesa' then

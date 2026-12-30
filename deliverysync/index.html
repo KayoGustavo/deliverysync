@@ -3,8 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DeliverySync</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<title>Sabor da Praça — Cardápio Digital | Demo</title>
+<meta name="description" content="Cardápio digital de demonstração: escolha tamanhos e extras, veja o frete por bairro, faça o pedido e acompanhe ao vivo.">
+<meta name="theme-color" content="#FF6B00">
+<!-- Prévia do link (WhatsApp, Instagram, Facebook). Troque [URL_PUBLICA_DEMO] pelo endereço final do site. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sabor da Praça — Cardápio Digital | Demo">
+<meta property="og:description" content="Cardápio digital de demonstração: escolha tamanhos e extras, veja o frete por bairro, faça o pedido e acompanhe ao vivo.">
+<meta property="og:url" content="[URL_PUBLICA_DEMO]">
+<meta property="og:image" content="[URL_PUBLICA_DEMO]/assets/og-cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="css/style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -25,6 +36,7 @@
 <script src="js/vendor/qrcode.js"></script>
 <!-- M (modelos: dados e regras) -->
 <script src="js/models/supabase.js"></script>
+<script src="js/models/demo.js"></script>
 <script src="js/models/loja.js"></script>
 <script src="js/models/store.js"></script>
 <script src="js/models/whatsapp.js"></script>
@@ -39,6 +51,7 @@
 <script src="js/models/pedido.js"></script>
 <!-- V (views: só geram HTML) -->
 <script src="js/views/helpers.js"></script>
+<script src="js/views/demo.js"></script>
 <script src="js/views/layout.js"></script>
 <script src="js/views/cardapio.js"></script>
 <script src="js/views/pedidos.js"></script>

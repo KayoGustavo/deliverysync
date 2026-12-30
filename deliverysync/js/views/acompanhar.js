@@ -34,6 +34,7 @@ DS.V.Acompanhar = (function(){
     const whats = DS.M.Whats.numero(d.restaurante.whats).length >= 12
       ? `<a class="btn wa blk" style="margin-top:10px;min-height:44px;font-size:15px" target="_blank" rel="noopener" href="${esc(DS.M.Whats.comprovantePix(d.numero, d.total, d.restaurante.whats))}">${svg('wa')}Enviar comprovante no WhatsApp</a>` : '';
     return `<section class="card pad pix-card" style="margin-top:14px"><div class="sec-h" style="margin-bottom:2px"><h2>Pagar com Pix</h2><span class="pix-valor">${brl(d.total)}</span></div>
+      ${DS.V.Demo.pix()}
       <p class="hint">Aguardando o pagamento. O restaurante confirma assim que o Pix chegar.</p>
       ${DS.M.Pix.qrSvg(code)}
       <p class="hint" style="text-align:center;margin:-4px 0 12px">Para: <b>${esc(px.nome)}</b></p>

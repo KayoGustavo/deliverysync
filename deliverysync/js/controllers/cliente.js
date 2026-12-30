@@ -45,6 +45,7 @@
   document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && DS.S.esc) fechaEsc(); });
   A.mais = el => { Cart.mais(+el.dataset.i); R.carrinho(); };
   A.menos = el => { Cart.menos(+el.dataset.i); R.carrinho(); };
+  A.demoFechaNav = () => { DS.M.Demo.fechaNav(); R.conteudo(); };
   A.modo = el => { Cart.modo = el.dataset.m; Cart.err = ''; R.gaveta(); };
   A.forma = el => { Cart.form.forma = el.dataset.f; R.gaveta(); };
   // frete por distância: acha o endereço no mapa, mede a rota e mostra o valor antes de finalizar

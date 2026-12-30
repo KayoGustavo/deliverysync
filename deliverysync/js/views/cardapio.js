@@ -119,7 +119,7 @@ DS.V.Cardapio = (function(){
   function pagina(){
     const S = DS.S, r = S.rest, lj = DS.M.Loja.status(), fechado = !lj.aberta && S.papel !== 'funcionario';
     return `<section class="card hero"><div><h2>${esc(r.nome)}</h2><p>${esc(r.banner)}</p></div>
-        <div class="facts"><div class="fact">Preparo médio<b>${r.preparo} min</b></div><div class="fact">Entrega<b>${DS.M.Bairro.ativo() ? (DS.M.Bairro.lista().length ? (DS.M.Bairro.menor() === DS.M.Bairro.maior() ? (DS.M.Bairro.menor() > 0 ? brl(DS.M.Bairro.menor()) : 'Grátis') : 'a partir de ' + brl(DS.M.Bairro.menor())) : 'consulte') : DS.M.Frete.ativo() ? (r.taxa > 0 ? 'a partir de ' + brl(r.taxa) : 'por distância') : (r.taxa > 0 ? brl(r.taxa) : 'Grátis')}</b></div></div></section>
+        <div class="facts"><div class="fact">Preparo médio<b>${r.preparo} min</b></div><div class="fact">Entrega<b>${DS.M.Bairro.ativo() ? (DS.M.Bairro.lista().length ? (DS.M.Bairro.menor() === DS.M.Bairro.maior() ? (DS.M.Bairro.menor() > 0 ? brl(DS.M.Bairro.menor()) : 'Grátis') : (DS.M.Bairro.menor() > 0 ? 'a partir de ' + brl(DS.M.Bairro.menor()) : 'grátis em alguns bairros')) : 'consulte') : DS.M.Frete.ativo() ? (r.taxa > 0 ? 'a partir de ' + brl(r.taxa) : 'por distância') : (r.taxa > 0 ? brl(r.taxa) : 'Grátis')}</b></div></div></section>
       ${fechado ? `<div class="loja-aviso" role="status"><b>Estamos fechados no momento</b><span>${esc(DS.M.Loja.mensagem(lj).replace('Estamos fechados no momento.', '').trim() || 'Você pode olhar o cardápio, mas ainda não dá para enviar pedido.')}</span>${r.loja.modo === 'horario' ? '<button class="btn sm" data-act="horarios">Ver horários</button>' : ''}</div>` : ''}
       <div id="lista">${S.categorias.map(c => {
         const ps = S.produtos.filter(p => p.cat === c.id);
